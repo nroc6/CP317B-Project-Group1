@@ -3,358 +3,175 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import {
-  MapPin,
-  Clock,
-  Calendar,
-  Store,
-  Heart,
-  Share2,
-  ArrowLeft,
-  Star,
-  Megaphone,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-} from 'lucide-react';
 import { fetchMarketById } from '../data.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
 import { useFavouriteToggle } from '../hooks/useFavouriteToggle.js';
+import { distanceKm, formatKm, useUserLocation } from '../lib/geo.js';
+import OntarioMap from '../components/OntarioMap.jsx';
+import { BackLink, FavouriteButton, tileColours, Page, PageLoading, PageMessage, SearchIcon, ratingText } from '../components/ui.jsx';
 
-// /markets/:id — market info, hours, announcement and its approved vendors.
+// "7:00 AM – 3:30 PM" -> "7:00 – 3:30"
+const shortHours = (h) => String(h || '').replace(/\s*(AM|PM)/gi, '').replace(/\s*[–-]\s*/, ' – ');
+
+// /markets/:id — market header with hours and mini map, then the searchable vendor grid.
 export default function MarketDetail() {
   const { id } = useParams();
   const { isFavourite } = useAuth();
-  const { addToast } = useToast();
   const toggleFav = useFavouriteToggle();
+  const { location } = useUserLocation();
 
   const [market, setMarket] = useState(null);
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
 
-  // Load the market whenever the URL id changes; `active` ignores stale responses.
   useEffect(() => {
     let active = true;
     setLoading(true);
     setErrorMsg('');
-
     fetchMarketById(id)
       .then((res) => {
         if (!active) return;
-        if (!res) {
-          setErrorMsg('Market not found.');
-          setMarket(null);
-          setVendors([]);
-        } else {
+        if (!res) setErrorMsg('Market not found.');
+        else {
           setMarket(res.market);
           setVendors(res.vendors);
         }
       })
-      .catch((err) => {
-        if (!active) return;
-        setErrorMsg(err.message || 'Failed to load market details.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
+      .catch((err) => active && setErrorMsg(err.message || 'Failed to load market.'))
+      .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
   }, [id]);
 
-  const isFav = market ? isFavourite(market.id) : false;
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(vendors.map((v) => v.category).filter(Boolean)))],
+    [vendors]
+  );
 
-  const handleFavoriteClick = () => toggleFav(market, 'market');
+  // Search matches the vendor and everything it sells ("honey" finds the apiary).
+  const q = query.trim().toLowerCase();
+  const visibleVendors = useMemo(
+    () =>
+      vendors.filter((v) => {
+        if (category !== 'All' && v.category !== category) return false;
+        if (!q) return true;
+        return [v.name, v.category, v.shortDescription, ...(v.products || []).map((p) => p.name)].some((f) =>
+          (f || '').toLowerCase().includes(q)
+        );
+      }),
+    [vendors, q, category]
+  );
 
-  // Uses the native share sheet when available, otherwise copies the link.
-  const handleShare = () => {
-    if (!market) return;
-    if (navigator.share) {
-      navigator
-        .share({
-          title: market.name,
-          text: `Pre-order fresh farm goods from ${market.name} on Basket!`,
-          url: window.location.href,
-        })
-        .catch(() => {});
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      addToast('Market link copied to clipboard!');
-    }
-  };
+  const mapMarkets = useMemo(() => (market ? [{ ...market, n: 1 }] : []), [market]);
 
-  if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div className="h-72 rounded-3xl bg-white border border-stone-200 animate-pulse" />
-        <div className="h-48 rounded-3xl bg-white border border-stone-200 animate-pulse" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoading />;
+  if (errorMsg || !market) return <PageMessage title={errorMsg || 'Market not found'} />;
 
-  if (errorMsg || !market) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-12 text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-[#C96F4A] mx-auto" />
-        <h1 className="font-display text-2xl font-bold text-[#2F5D3A]">
-          {errorMsg || 'Market unavailable'}
-        </h1>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F5D3A] text-white text-xs font-bold"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Markets</span>
-        </Link>
-      </div>
-    );
-  }
+  const dist = location ? distanceKm(location, market) : null;
+  const eyebrow = [dist != null ? `${formatKm(dist)} away` : null, market.city].filter(Boolean).join(' · ');
+  const hours = (market.hoursTable || []).filter((r) => r.hours && !/closed/i.test(r.hours));
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(market.address || market.name)}`;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-      <div>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#2F5D3A] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Ontario Markets</span>
-        </Link>
-      </div>
+    <Page className="gap-9 pt-7">
+      <BackLink to="/">Back to map</BackLink>
 
-      {/* Header Banner & Metadata */}
-      <div className="bg-white rounded-3xl border border-[#2F5D3A]/15 overflow-hidden shadow-xs">
-        <div className="relative h-64 sm:h-80 w-full bg-stone-200">
-          <img
-            src={market.heroImage}
-            alt={market.name}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-
-          <div className="absolute top-4 right-4 flex items-center gap-2">
-            <button
-              onClick={handleFavoriteClick}
-              className={`p-2.5 rounded-full backdrop-blur-md transition-all shadow-md ${
-                isFav
-                  ? 'bg-[#C96F4A] text-white'
-                  : 'bg-white/90 text-stone-700 hover:text-[#C96F4A] hover:bg-white'
-              }`}
-              aria-label={isFav ? 'Remove from favourites' : 'Save to favourites'}
-            >
-              <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
-            </button>
-            <button
-              onClick={handleShare}
-              className="p-2.5 rounded-full bg-white/90 text-stone-700 hover:bg-white hover:text-[#2F5D3A] backdrop-blur-md transition-all shadow-md"
-              aria-label="Share market"
-            >
-              <Share2 className="w-4 h-4" />
-            </button>
+      <section className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-10 items-start">
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            {eyebrow && <p className="m-0 bk-eyebrow">{eyebrow}</p>}
+            <h1 className="m-0 font-display font-extrabold text-[52px] tracking-[-0.04em] leading-none">{market.name}</h1>
+            {market.address && <p className="m-0 text-base text-ink-3">{market.address}</p>}
           </div>
 
-          <div className="absolute bottom-6 left-6 right-6 text-white max-w-3xl">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#C96F4A] text-white text-[11px] font-bold uppercase tracking-wider mb-2">
-              {market.city} · {market.region}
-            </span>
-            <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight drop-shadow-sm">
-              {market.name}
-            </h1>
-            <p className="flex items-center gap-2 text-xs sm:text-sm text-stone-200 mt-2">
-              <MapPin className="w-4 h-4 text-[#C96F4A] shrink-0" />
-              <span>{market.address}</span>
-            </p>
-          </div>
-        </div>
-
-        <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 bg-[#FAF6EE]/50 border-t border-stone-100">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#C96F4A] uppercase tracking-wider block">
-              Market Season
-            </span>
-            <p className="text-sm font-semibold text-[#232323] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#2F5D3A]" />
-              {market.season}
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#C96F4A] uppercase tracking-wider block">
-              Pre-Order Pickup Schedule
-            </span>
-            <p className="text-sm font-semibold text-[#232323] flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#2F5D3A]" />
-              {market.summaryHours}
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#C96F4A] uppercase tracking-wider block">
-              Participating Producers
-            </span>
-            <p className="text-sm font-semibold text-[#2F5D3A] flex items-center gap-2">
-              <Store className="w-4 h-4" />
-              {vendors.length} Verified Ontario Farm Stands
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Grid: Description + Hours Table and Announcements Box */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2F5D3A]/15 shadow-xs space-y-4">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#2F5D3A]">
-              About {market.name}
-            </h2>
-            <p className="text-sm text-stone-700 leading-relaxed">{market.description}</p>
-            <div className="pt-2 flex items-center gap-2 text-xs text-stone-600">
-              <CheckCircle2 className="w-4 h-4 text-[#2F5D3A]" />
-              <span>All orders placed through Basket are collected directly in person at stall checkout.</span>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2F5D3A]/15 shadow-xs space-y-4">
-            <h3 className="font-display text-xl font-bold text-[#2F5D3A] flex items-center gap-2">
-              <Clock className="w-5 h-5 text-[#2F5D3A]" />
-              <span>Official Operating Hours</span>
-            </h3>
-
-            <div className="overflow-hidden rounded-2xl border border-stone-200">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#FAF6EE] text-[#2F5D3A] font-bold border-b border-stone-200">
-                  <tr>
-                    <th className="py-3 px-4">Market Day</th>
-                    <th className="py-3 px-4">Operating Hours</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {market.hoursTable.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-stone-50 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#232323]">{row.day}</td>
-                      <td className="py-3 px-4 text-stone-600 font-mono tabular-nums">{row.hours}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <p className="text-[11px] text-stone-500 italic">
-              Pre-orders are typically available for pickup at vendor booths during the first 3 hours of the market day.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="bg-[#FAF6EE] rounded-3xl p-6 border-2 border-[#2F5D3A]/20 shadow-xs space-y-4">
-            <div className="flex items-center gap-2 text-[#2F5D3A]">
-              <Megaphone className="w-5 h-5 text-[#C96F4A]" />
-              <h3 className="font-display font-bold text-lg">Market Announcements</h3>
-            </div>
-
-            {market.announcement && (
-              <div className="space-y-3 bg-white rounded-2xl p-4 border border-[#2F5D3A]/15 shadow-xs">
-                <div className="relative h-36 w-full rounded-xl overflow-hidden bg-stone-100">
-                  <img
-                    src={market.announcement.image}
-                    alt={market.announcement.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2 left-2 bg-[#2F5D3A] text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                    {market.announcement.date}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="font-display font-bold text-sm text-[#232323] leading-snug">
-                    {market.announcement.title}
-                  </h4>
-                  <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
-                    {market.announcement.content}
-                  </p>
-                </div>
+          <dl className="m-0 grid border-t border-ink border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
+            {hours.map((r, i) => (
+              <div key={r.day} className={`py-3.5 flex flex-col gap-0.5 ${i === 0 ? 'pr-4' : 'px-4 border-l border-line'}`}>
+                <dt className="text-[13px] text-muted">{r.day}</dt>
+                <dd className="m-0 font-semibold tabular">{shortHours(r.hours)}</dd>
               </div>
-            )}
-
-            <div className="p-3 bg-[#2F5D3A]/10 rounded-xl text-xs text-[#2F5D3A] leading-relaxed">
-              <strong>Pre-Order Tip:</strong> Reserve your staples by Friday at noon to ensure growers pack your crate before loading farm trucks.
+            ))}
+            <div className={`py-3.5 flex flex-col gap-0.5 ${hours.length ? 'px-4 border-l border-line' : 'pr-4'}`}>
+              <dt className="text-[13px] text-muted">Season</dt>
+              <dd className="m-0 font-semibold">{market.season || '—'}</dd>
             </div>
+          </dl>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <FavouriteButton active={isFavourite(market.id)} onClick={() => toggleFav(market, 'market')} />
+            <a href={directionsUrl} target="_blank" rel="noreferrer" className="bk-btn-secondary px-[18px] no-underline">Directions</a>
           </div>
-        </div>
-      </div>
-
-      {/* Vendors Section */}
-      <section className="space-y-6 pt-4">
-        <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2F5D3A]">
-            Market Vendors ({vendors.length})
-          </h2>
-          <p className="text-sm text-stone-600 mt-1">
-            Browse weekly farm harvest, artisan sourdough, cheeses, and maple reserves
-          </p>
+          {market.description && <p className="m-0 text-[13px] text-muted">{market.description}</p>}
+          {market.announcement?.text && (
+            <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">{market.announcement.text}</p>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {vendors.map((vendor) => (
-            <div
-              key={vendor.id}
-              className="group bg-white rounded-3xl border border-[#2F5D3A]/15 overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between"
-            >
-              <div>
-                <div className="relative h-44 w-full bg-stone-200 overflow-hidden">
-                  <img
-                    src={vendor.image}
-                    alt={vendor.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute top-3 left-3 bg-[#FAF6EE] text-[#2F5D3A] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-xs">
-                    {vendor.category}
-                  </div>
-                  <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-[#232323] text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    <span>{vendor.rating.toFixed(1)}</span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <h3 className="font-display text-lg font-bold text-[#232323] group-hover:text-[#2F5D3A] transition-colors leading-snug">
-                    <Link to={`/vendors/${vendor.id}`}>{vendor.name}</Link>
-                  </h3>
-                  <p className="text-xs text-[#C96F4A] font-semibold mt-1">
-                    {vendor.stallLocation}
-                  </p>
-                  <p className="text-xs text-stone-600 mt-2 line-clamp-2 leading-relaxed">
-                    {vendor.shortDescription}
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <div className="pt-3 border-t border-stone-100 flex items-center justify-between">
-                  <span className="text-xs text-stone-500">
-                    {vendor.reviewCount} verified reviews
-                  </span>
-                  <Link
-                    to={`/vendors/${vendor.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#2F5D3A] hover:text-[#22442A] group-hover:translate-x-0.5 transition-transform"
-                  >
-                    <span>View Inventory</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="relative h-[300px] rounded-2xl overflow-hidden">
+          <OntarioMap markets={mapMarkets} selectedMarketId={market.id} />
         </div>
       </section>
-    </div>
+
+      <section className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em]">
+            Vendors <span className="text-faint font-medium">{visibleVendors.length}</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 h-11 w-[280px] max-w-full px-3.5 box-border border border-line-2 rounded-[10px] bg-white">
+              <SearchIcon color="#5E5D57" />
+              <label htmlFor="market-search" className="sr-only">Search in this market</label>
+              <input
+                id="market-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search in this market"
+                className="flex-1 min-w-0 border-0 outline-none bg-transparent text-sm placeholder:text-faint"
+              />
+            </div>
+            <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <button key={c} type="button" className="bk-chip h-11 px-4" data-on={String(category === c)} aria-pressed={category === c} onClick={() => setCategory(c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5">
+          {visibleVendors.map((v) => {
+            const matched = q ? (v.products || []).filter((p) => p.name.toLowerCase().includes(q)).map((p) => p.name) : [];
+            return (
+              <Link key={v.id} to={`/vendors/${v.id}`} className="flex flex-col bk-card overflow-hidden text-ink no-underline hover:border-ink-3">
+                <span aria-hidden="true" className="h-[148px] flex items-end px-[18px] py-3.5 box-border font-display font-extrabold text-[64px] leading-[0.8] tracking-[-0.04em]" style={{ background: tileColours(v.id, v.category)[0], color: tileColours(v.id, v.category)[1] }}>
+                  {v.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="flex flex-col gap-1 px-[18px] pt-4 pb-[18px]">
+                  <span className="font-semibold text-[17px]">{v.name}</span>
+                  <span className="text-sm text-muted">{matched.length ? `Sells ${matched.join(', ')}` : v.shortDescription || v.category}</span>
+                  <span className="flex items-center justify-between mt-2 text-sm">
+                    <span className="tabular">{ratingText(v)}</span>
+                    <span className="font-semibold text-brand">Pre-order</span>
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+        {visibleVendors.length === 0 && (
+          <p className="m-0 py-8 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+            {vendors.length === 0 ? 'No vendors at this market yet.' : 'No vendors match your search.'}
+          </p>
+        )}
+      </section>
+    </Page>
   );
 }

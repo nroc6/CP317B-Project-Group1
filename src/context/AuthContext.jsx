@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured, apiRequest } from '../lib/supabase.js';
+import { isEstimate, lineCents, maxQty, round3, selling } from '../lib/selling.js';
 
 const AuthContext = createContext(null);
 
@@ -52,27 +53,47 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Loads the actor profile, orders and favourites from the API for a session.
+  // Several things ask for this at once (page load, the auth listener, login), so calls for the
+  // same token share one request instead of each fetching everything again.
+  const hydrateInFlight = useRef({ token: null, promise: null });
   const hydrateAuthenticatedState = useCallback(
-    async (activeSession) => {
-      if (!activeSession?.access_token) {
+    (activeSession) => {
+      const token = activeSession?.access_token;
+      if (!token) {
+        hydrateInFlight.current = { token: null, promise: null };
         clearPrivateState();
-        return null;
+        return Promise.resolve(null);
       }
-
-      const token = activeSession.access_token;
-      const [meRes, ordersRes, favsRes] = await Promise.all([
-        apiRequest('/api/me', {}, token),
-        apiRequest('/api/orders', {}, token).catch(() => ({ orders: [] })),
-        apiRequest('/api/favourites', {}, token).catch(() => ({ favourites: [] })),
-      ]);
-
-      setUser(meRes.user || null);
-      setOrders(ordersRes.orders || []);
-      setFavourites(favsRes.favourites || []);
-      return meRes.user || null;
+      if (hydrateInFlight.current.token === token && hydrateInFlight.current.promise) {
+        return hydrateInFlight.current.promise;
+      }
+      const promise = loadAuthenticatedState(token).catch((err) => {
+        // Let the next call try again after a failure.
+        if (hydrateInFlight.current.promise === promise) hydrateInFlight.current = { token: null, promise: null };
+        throw err;
+      });
+      hydrateInFlight.current = { token, promise };
+      return promise;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [clearPrivateState]
   );
+
+  async function loadAuthenticatedState(token) {
+    const [meRes, ordersRes, favsRes] = await Promise.all([
+      apiRequest('/api/me', {}, token),
+      apiRequest('/api/orders', {}, token).catch(() => ({ orders: [] })),
+      apiRequest('/api/favourites', {}, token).catch(() => ({ favourites: [] })),
+    ]);
+
+    // Signed out (or switched account) while this was loading: don't put the old user back.
+    if (hydrateInFlight.current.token !== token) return null;
+
+    setUser(meRes.user || null);
+    setOrders(ordersRes.orders || []);
+    setFavourites(favsRes.favourites || []);
+    return meRes.user || null;
+  }
 
   // Restore any existing session on load, then keep in sync with Supabase auth events.
   useEffect(() => {
@@ -102,13 +123,20 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession || null);
+      // Hourly token refresh: same user, same data, so only the token needs updating.
+      // (Unless the first load failed: then use the fresh token to try again.)
+      if (event === 'TOKEN_REFRESHED' && hydrateInFlight.current.token) {
+        hydrateInFlight.current.token = nextSession?.access_token || null;
+        return;
+      }
       if (nextSession) {
         hydrateAuthenticatedState(nextSession).catch((err) => {
           console.error('Failed to refresh actor state:', err);
         });
       } else {
+        hydrateInFlight.current = { token: null, promise: null };
         clearPrivateState();
       }
     });
@@ -197,13 +225,38 @@ export function AuthProvider({ children }) {
   );
 
   // Signs out and clears all per-user state.
+  // Signing out also empties the cart, so the next person on a shared computer starts fresh.
   const logout = useCallback(async () => {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    hydrateInFlight.current = { token: null, promise: null };
     setSession(null);
     clearPrivateState();
+    setCart([]);
   }, [clearPrivateState]);
+
+  // Saves the user's name and updates the signed-in user in place.
+  const updateProfile = useCallback(
+    async ({ firstName, lastName }) => {
+      if (!accessToken) throw new Error('You must be signed in.');
+      const res = await apiRequest(
+        '/api/me',
+        { method: 'PATCH', body: JSON.stringify({ firstName, lastName }) },
+        accessToken
+      );
+      setUser(res.user);
+      return res.user;
+    },
+    [accessToken]
+  );
+
+  // Sets a new password for the signed-in user (Supabase Auth).
+  const changePassword = useCallback(async (password) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw new Error(error.message);
+  }, []);
 
   // Deletes the account on the server, then signs out and empties the cart.
   const deleteAccount = useCallback(async () => {
@@ -219,14 +272,34 @@ export function AuthProvider({ children }) {
   // --- Cart (client-side until checkout) ---
 
   // Adds a product to the cart, or bumps its quantity if it's already there.
+  // Never goes past the per-line limit or the stock left; returns the amount actually added (0 = none).
   const addToCart = useCallback((product, vendor, market, quantity = 1) => {
+    const existing = cart.find((item) => item.productId === product.id);
+    const room = maxQty(product, existing ? existing.quantity : 0);
+    const amount = round3(Math.min(Number(quantity), room));
+    if (!(amount > 0)) return 0;
+
+    const rules = selling(product);
+    const fields = {
+      price: product.price,
+      priceCents: product.priceCents,
+      unit: rules.unit,
+      soldBy: rules.soldBy,
+      weightStep: rules.step,
+      approxWeight: rules.approxWeight || null,
+      stockLeft: rules.stockLeft,
+      imageUrl: product.imageUrl || null,
+    };
     setCart((prev) => {
       const existingIndex = prev.findIndex((item) => item.productId === product.id);
       if (existingIndex > -1) {
         const next = [...prev];
+        // Snap the existing amount to the product's current step (the vendor may have changed it).
+        const snapped = round3(Math.floor(next[existingIndex].quantity / rules.step + 1e-9) * rules.step);
         next[existingIndex] = {
           ...next[existingIndex],
-          quantity: next[existingIndex].quantity + quantity,
+          ...fields,
+          quantity: round3(snapped + amount),
         };
         return next;
       }
@@ -236,19 +309,20 @@ export function AuthProvider({ children }) {
           id: 'cart-item-' + Date.now() + Math.random().toString(36).slice(2, 6),
           productId: product.id,
           name: product.name,
-          price: product.price,
-          unit: product.unit,
+          ...fields,
           image: product.image,
-          quantity,
+          quantity: amount,
           vendorId: vendor.id,
           vendorName: vendor.name,
           marketId: market.id,
           marketName: market.name,
+          marketHours: market.hoursTable || [],
           stallLocation: vendor.stallLocation || 'Main Pavilion',
         },
       ];
     });
-  }, []);
+    return amount;
+  }, [cart]);
 
   const removeFromCart = useCallback((cartItemId) => {
     setCart((prev) => prev.filter((item) => item.id !== cartItemId));
@@ -276,14 +350,15 @@ export function AuthProvider({ children }) {
 
   // Submits the cart; the server re-prices it and returns one order per vendor.
   const placePreOrder = useCallback(
-    async ({ pickupWindow, customerNote }) => {
+    async ({ pickupWindow, pickupWindows, customerNote }) => {
       if (cart.length === 0) return null;
       if (!accessToken) {
-        throw new Error('Please log in to place a pre-order.');
+        throw new Error('Please sign in to place a pre-order.');
       }
 
       const payload = {
         pickupWindow,
+        pickupWindows,
         customerNote,
         items: cart.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       };
@@ -324,7 +399,7 @@ export function AuthProvider({ children }) {
   const toggleFavourite = useCallback(
     async (targetId, targetType = 'market') => {
       if (!accessToken) {
-        throw new Error('Please log in to save favourites.');
+        throw new Error('Please sign in to save favourites.');
       }
       const res = await apiRequest(
         '/api/favourites/toggle',
@@ -344,8 +419,11 @@ export function AuthProvider({ children }) {
 
   const isFavourite = useCallback((id) => favourites.includes(id), [favourites]);
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  // Estimated when anything is sold by weight (the vendor weighs it at pickup).
+  const cartTotal = cart.reduce((sum, item) => sum + lineCents(item, item.quantity), 0) / 100;
+  const cartIsEstimate = cart.some((item) => isEstimate(item));
+  // Weighed lines count as one item in the header badge (1.5 lb isn't "1.5 items").
+  const cartItemCount = cart.reduce((sum, item) => sum + (selling(item).soldBy === 'weight' ? 1 : item.quantity), 0);
 
   return (
     <AuthContext.Provider
@@ -358,8 +436,10 @@ export function AuthProvider({ children }) {
         isAuthenticated: !!user,
         isVendor: user?.role === 'vendor',
         isCustomer: user?.role === 'customer',
+        isAdmin: user?.role === 'admin',
         cart,
         cartTotal,
+        cartIsEstimate,
         cartItemCount,
         orders,
         favourites,
@@ -367,6 +447,8 @@ export function AuthProvider({ children }) {
         signup,
         logout,
         deleteAccount,
+        updateProfile,
+        changePassword,
         addToCart,
         updateCartQuantity,
         removeFromCart,

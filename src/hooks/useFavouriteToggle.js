@@ -16,7 +16,7 @@ export function useFavouriteToggle() {
     async (target, targetType) => {
       if (!target) return;
       if (!isAuthenticated) {
-        addToast(`Log in to save favourite ${targetType === 'vendor' ? 'stalls' : 'markets'}.`, 'info');
+        addToast(`Sign in to save favourite ${{ vendor: 'vendors', product: 'items' }[targetType] || 'markets'}.`, 'info');
         return;
       }
       try {

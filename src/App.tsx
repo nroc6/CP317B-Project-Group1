@@ -4,9 +4,11 @@
  */
 
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import { ConfirmProvider } from './context/ConfirmContext.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 
@@ -21,40 +23,55 @@ import Account from './pages/Account.jsx';
 import Cart from './pages/Cart.jsx';
 import SearchResults from './pages/SearchResults.jsx';
 import Favourites from './pages/Favourites.jsx';
+import AdminPanel from './pages/AdminPanel.jsx';
 
-// Root component: global providers, page layout and client-side routes.
+// Pages that bring their own full-screen layout (vendor dashboard and admin use a dark sidebar instead of the header).
+const STANDALONE_PATHS = ['/dashboard', '/admin'];
+
+function Layout() {
+  const { pathname } = useLocation();
+  const standalone = STANDALONE_PATHS.includes(pathname);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-paper text-ink">
+      {!standalone && <Header />}
+
+      <main className="flex-1">
+        <ErrorBoundary resetKey={pathname}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/markets/:id" element={<MarketDetail />} />
+          <Route path="/vendors/:id" element={<VendorDetail />} />
+          <Route path="/dashboard" element={<VendorDashboard />} />
+          <Route path="/admin" element={<AdminPanel />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/search" element={<SearchResults />} />
+          <Route path="/favourites" element={<Favourites />} />
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        </ErrorBoundary>
+      </main>
+
+      {!standalone && <Footer />}
+    </div>
+  );
+}
+
+// Root component: global providers and client-side routes.
 export default function App() {
   return (
     <ToastProvider>
-      <AuthProvider>
-        <Router>
-          <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#232323]">
-            {/* Global Header */}
-            <Header />
-
-            {/* Main Page Viewport */}
-            <main className="flex-1">
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/markets/:id" element={<MarketDetail />} />
-                <Route path="/vendors/:id" element={<VendorDetail />} />
-                <Route path="/dashboard" element={<VendorDashboard />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/signup" element={<Signup />} />
-                <Route path="/account" element={<Account />} />
-                <Route path="/cart" element={<Cart />} />
-                <Route path="/search" element={<SearchResults />} />
-                <Route path="/favourites" element={<Favourites />} />
-                {/* Fallback */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </main>
-
-            {/* Global Footer */}
-            <Footer />
-          </div>
-        </Router>
-      </AuthProvider>
+      <ConfirmProvider>
+        <AuthProvider>
+          <Router>
+            <Layout />
+          </Router>
+        </AuthProvider>
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

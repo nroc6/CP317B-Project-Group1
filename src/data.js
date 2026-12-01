@@ -96,7 +96,13 @@ function mapProductRow(row) {
     description: row.description || '',
     isAvailable: row.is_available !== false,
     imageKey: row.image_key || 'produce',
-    image: resolveAssetImage(row.image_key),
+    image: row.image_url || resolveAssetImage(row.image_key),
+    imageUrl: row.image_url || null,
+    soldBy: row.sold_by || null,
+    weightStep: row.weight_step == null ? null : Number(row.weight_step),
+    approxWeight: row.approx_weight == null ? null : Number(row.approx_weight),
+    weeklyStock: row.weekly_stock == null ? null : Number(row.weekly_stock),
+    stockLeft: row.stock_left == null ? null : Number(row.stock_left),
   };
 }
 
@@ -197,11 +203,28 @@ export async function fetchMarketById(marketId) {
   throwIfError(vErr);
 
   const vendorRows = vendors || [];
-  const ratingMap = await computeVendorRatingMap(client, vendorRows.map((v) => v.id));
+  const vendorIds = vendorRows.map((v) => v.id);
+  const [ratingMap, { data: productRows }] = await Promise.all([
+    computeVendorRatingMap(client, vendorIds),
+    vendorIds.length
+      ? client.from('products').select('vendor_id, name, category').in('vendor_id', vendorIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  // Product names per vendor, so the market page can search inside the market.
+  const productsByVendor = new Map();
+  for (const row of productRows || []) {
+    const list = productsByVendor.get(row.vendor_id) || [];
+    list.push({ name: row.name, category: row.category });
+    productsByVendor.set(row.vendor_id, list);
+  }
 
   return {
     market: mapMarketRow(market, vendorRows.length),
-    vendors: vendorRows.map((v) => mapVendorRow(v, ratingMap.get(v.id) || DEFAULT_RATING)),
+    vendors: vendorRows.map((v) => ({
+      ...mapVendorRow(v, ratingMap.get(v.id) || DEFAULT_RATING),
+      products: productsByVendor.get(v.id) || [],
+    })),
   };
 }
 
@@ -259,29 +282,201 @@ export async function fetchProductsByVendor(vendorId) {
   return (data || []).map(mapProductRow);
 }
 
-// Case-insensitive substring search over markets and products (filtered client-side).
+// Turns what the shopper typed into a search stem that also finds the singular/plural:
+// "Tomatoes" → "tomato", "berries" → "berr" (berry), "honeys" → "honey", "peaches" → "peach".
+// Words that end in "s" but aren't plurals.
+const NOT_PLURAL = new Set(['news', 'molasses', 'swiss', 'hummus', 'asparagus', 'citrus', 'couscous', 'grass', 'glass', 'bus']);
+
+export function searchStem(text) {
+  const t = String(text || '')
+    .slice(0, 60) // long pastes would make the request URL too long
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // crème → creme, so accents don't block a match
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}' .-]/gu, ' ') // keep letters, numbers, apostrophes, hyphens, periods, spaces
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!/[\p{L}\p{N}]/u.test(t)) return ''; // only dots/dashes: nothing to search for
+  const last = t.split(' ').pop();
+  if (NOT_PLURAL.has(last)) return t;
+  if (t.length > 4 && t.endsWith('ves')) return t.slice(0, -3); // loaves → loa (loaf), leaves → lea (leaf)
+  if (t.length > 4 && t.endsWith('ies')) return t.slice(0, -3);
+  if (t.length > 4 && /(oes|ches|shes|xes|sses)$/.test(t)) return t.slice(0, -2);
+  if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) return t.slice(0, -1);
+  return t;
+}
+
+// Edit distance between two short words (for "Did you mean…?").
+function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+const SEARCH_LIMITS = { products: 60, vendors: 30, markets: 30 };
+
+// Search across products, approved vendors and markets. The matching runs in the database and only
+// matches come back (plus the vendors/markets/ratings needed to show them), instead of downloading
+// the whole catalogue and filtering in the browser.
 export async function searchCatalog(queryText) {
   const client = ensureClient();
-  const clean = (queryText || '').trim().toLowerCase();
-  if (!clean) {
-    return { markets: [], products: [], vendorsById: {}, marketsById: {} };
+  const term = searchStem(queryText);
+  if (!term) {
+    return { term: '', markets: [], products: [], vendorsById: {}, marketsById: {}, didYouMean: null };
   }
 
-  const [markets, vendors, { data: productRows, error: pErr }] = await Promise.all([
-    fetchMarkets(),
-    fetchVendors(),
-    client.from('products').select('*').order('created_at', { ascending: false }),
+  // PostgREST filter: case-insensitive "contains" on each column, any column may match.
+  // Spaces and periods match anything in between, so "st jacobs" finds "St. Jacobs".
+  const pattern = term.replace(/[\s.]+/g, '*');
+  const like = (...cols) => cols.map((c) => `${c}.ilike."*${pattern}*"`).join(',');
+
+  const [productRes, vendorRes, marketRes] = await Promise.all([
+    client.from('products').select('*').or(like('name', 'category', 'description')).limit(SEARCH_LIMITS.products),
+    client
+      .from('vendors')
+      .select('*, markets ( name )')
+      .eq('is_approved', true)
+      .or(like('name', 'category', 'short_description'))
+      .limit(SEARCH_LIMITS.vendors),
+    client.from('markets').select('*').or(like('name', 'city', 'region', 'description')).limit(SEARCH_LIMITS.markets),
   ]);
-  throwIfError(pErr);
+  throwIfError(productRes.error);
+  throwIfError(vendorRes.error);
+  throwIfError(marketRes.error);
 
-  const matches = (...fields) => fields.some((f) => (f || '').toLowerCase().includes(clean));
+  const productRows = productRes.data || [];
+  const vendorRows = [...(vendorRes.data || [])];
+  const marketRows = [...(marketRes.data || [])];
 
-  return {
-    markets: markets.filter((m) => matches(m.name, m.city, m.region, m.description)),
-    products: (productRows || [])
-      .map(mapProductRow)
-      .filter((p) => matches(p.name, p.category, p.description)),
+  // Vendors at a matching market count as matches too ("st jacobs" lists the stalls there).
+  const matchedMarketIds = marketRows.map((m) => m.id);
+  if (matchedMarketIds.length) {
+    const { data, error } = await client
+      .from('vendors')
+      .select('*, markets ( name )')
+      .eq('is_approved', true)
+      .in('market_id', matchedMarketIds)
+      .limit(SEARCH_LIMITS.vendors);
+    throwIfError(error);
+    const already = new Set(vendorRows.map((v) => v.id));
+    for (const v of data || []) if (!already.has(v.id)) vendorRows.push(v);
+  }
+
+  // Vendors of matching products that didn't match by name themselves.
+  const haveVendor = new Set(vendorRows.map((v) => v.id));
+  const missingVendorIds = [...new Set(productRows.map((p) => p.vendor_id))].filter((id) => !haveVendor.has(id));
+  if (missingVendorIds.length) {
+    const { data, error } = await client
+      .from('vendors')
+      .select('*, markets ( name )')
+      .eq('is_approved', true)
+      .in('id', missingVendorIds);
+    throwIfError(error);
+    vendorRows.push(...(data || []));
+  }
+
+  // Markets of those vendors, plus ratings for just these vendors.
+  const haveMarket = new Set(marketRows.map((m) => m.id));
+  const missingMarketIds = [...new Set(vendorRows.map((v) => v.market_id))].filter((id) => id && !haveMarket.has(id));
+  const [extraMarkets, ratingMap] = await Promise.all([
+    missingMarketIds.length
+      ? client.from('markets').select('*').in('id', missingMarketIds).then(({ data, error }) => {
+          throwIfError(error);
+          return data || [];
+        })
+      : Promise.resolve([]),
+    computeVendorRatingMap(client, vendorRows.map((v) => v.id)),
+  ]);
+
+  const matchedMarkets = marketRows.map((row) => mapMarketRow(row, 0));
+  const allMarkets = [...matchedMarkets, ...extraMarkets.map((row) => mapMarketRow(row, 0))];
+  const matchedVendorIds = new Set([
+    ...(vendorRes.data || []).map((v) => v.id),
+    ...vendorRows.filter((v) => matchedMarketIds.includes(v.market_id)).map((v) => v.id),
+  ]);
+  const vendors = vendorRows.map((v) => ({
+    ...mapVendorRow(v, ratingMap.get(v.id) || DEFAULT_RATING),
+    matched: matchedVendorIds.has(v.id), // matched the search itself, not just through a product
+  }));
+
+  const result = {
+    term,
+    markets: matchedMarkets,
+    products: productRows.map(mapProductRow),
     vendorsById: Object.fromEntries(vendors.map((v) => [v.id, v])),
-    marketsById: Object.fromEntries(markets.map((m) => [m.id, m])),
+    marketsById: Object.fromEntries(allMarkets.map((m) => [m.id, m])),
+    didYouMean: null,
   };
+
+  // Nothing found: suggest the closest real word (handles typos like "hony" → "honey").
+  if (!productRows.length && !vendorRows.length && !marketRows.length && term.length >= 3) {
+    const [{ data: pNames }, { data: vNames }, { data: mNames }] = await Promise.all([
+      client.from('products').select('name').limit(1000),
+      client.from('vendors').select('name').eq('is_approved', true).limit(500),
+      client.from('markets').select('name').limit(500),
+    ]);
+    const words = new Set();
+    for (const row of [...(pNames || []), ...(vNames || []), ...(mNames || [])]) {
+      for (const w of String(row.name || '').toLowerCase().split(/[^\p{L}']+/u)) if (w.length >= 3) words.add(w);
+    }
+    let best = null;
+    let bestDist = term.length <= 4 ? 1 : 2; // allow 1 typo in short words, 2 in longer ones
+    for (const w of words) {
+      const d = editDistance(term, w);
+      if (d <= bestDist && (!best || d < bestDist)) {
+        best = w;
+        bestDist = d;
+      }
+    }
+    result.didYouMean = best;
+  }
+
+  return result;
+}
+
+// Order IDs (from the given list) that already have a review, mapped to their rating.
+export async function fetchReviewedOrders(orderIds) {
+  const client = ensureClient();
+  if (!orderIds || orderIds.length === 0) return {};
+  const { data, error } = await client.from('reviews').select('order_id, rating').in('order_id', orderIds);
+  throwIfError(error);
+  return Object.fromEntries((data || []).map((r) => [r.order_id, Number(r.rating)]));
+}
+
+// Loads specific products (with their vendor's name) by ID, e.g. for the Favourites page.
+export async function fetchProductsByIds(productIds) {
+  const client = ensureClient();
+  if (!productIds || productIds.length === 0) return [];
+  const { data, error } = await client.from('products').select('*, vendors ( name )').in('id', productIds);
+  throwIfError(error);
+  return (data || []).map((row) => ({ ...mapProductRow(row), vendorName: row.vendors?.name || '' }));
+}
+
+// A few real things to search for (in-stock products from different categories) for the empty-results page.
+export async function fetchSearchSuggestions(exclude = '', count = 3) {
+  const client = ensureClient();
+  const { data, error } = await client.from('products').select('name, category, is_available').limit(200);
+  if (error) return [];
+  const skip = String(exclude).trim().toLowerCase();
+  const seenCategory = new Set();
+  const picks = [];
+  for (const row of data || []) {
+    if (row.is_available === false) continue;
+    // Short names as they are ("sourdough loaf"); longer ones by their last word ("Heirloom Tomatoes" → "tomatoes").
+    const name = String(row.name || '').trim().toLowerCase();
+    const word = name.length <= 16 ? name : name.split(/\s+/).pop();
+    if (!word || word === skip || seenCategory.has(row.category) || picks.includes(word)) continue;
+    seenCategory.add(row.category);
+    picks.push(word);
+    if (picks.length >= count) break;
+  }
+  return picks;
 }
