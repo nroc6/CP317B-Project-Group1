@@ -6,7 +6,9 @@
 import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
 import { type Actor, DomainError, cleanString } from './types.ts';
 
-type FavouriteTarget = 'market' | 'vendor';
+type FavouriteTarget = 'market' | 'vendor' | 'product';
+
+const TARGET_TABLES: Record<FavouriteTarget, string> = { market: 'markets', vendor: 'vendors', product: 'products' };
 
 export const FavouriteModel = {
   // Returns the IDs of every market/vendor the actor has saved.
@@ -24,9 +26,10 @@ export const FavouriteModel = {
   },
 
   // Saves the target if it isn't saved yet, otherwise removes it.
+  // Note: product favourites need the favourites.target_type check (if any) in the DB to allow 'product'.
   async toggle(targetType: FavouriteTarget, targetId: string, actor: Actor) {
-    if (targetType !== 'market' && targetType !== 'vendor') {
-      throw new DomainError('Favourite targetType must be "market" or "vendor".', 400);
+    if (!(targetType in TARGET_TABLES)) {
+      throw new DomainError('Favourite targetType must be "market", "vendor" or "product".', 400);
     }
     const cleanId = cleanString(targetId);
     if (!cleanId) {
@@ -55,8 +58,8 @@ export const FavouriteModel = {
       return { saved: false, targetId: cleanId };
     }
 
-    // Make sure the market/vendor actually exists before saving it.
-    const table = targetType === 'market' ? 'markets' : 'vendors';
+    // Make sure the market/vendor/product actually exists before saving it.
+    const table = TARGET_TABLES[targetType];
     const { data: targetRow } = await db.from(table).select('id').eq('id', cleanId).maybeSingle();
     if (!targetRow) {
       throw new DomainError(`Target ${targetType} not found.`, 404);
