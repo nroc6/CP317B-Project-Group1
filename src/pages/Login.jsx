@@ -3,194 +3,116 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingBag, Lock, Mail, ArrowRight, ShieldCheck, UserCheck, Store, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 const DEMO_PASSWORD = 'demo1234';
+const DEMO_ACCOUNTS = [
+  { label: 'Customer demo', email: 'customer@basket.ca' },
+  { label: 'Vendor demo', email: 'vendor@basket.ca' },
+];
 
-// /login — email/password sign-in with one-click demo credentials.
+// /login — email + password sign in, plus one-click demo accounts when they're switched on.
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  // Demo buttons show only when the server says demo accounts are switched on
+  // (ENABLE_DEMO_ACCOUNTS). Hidden by default, e.g. if the server can't be reached.
+  const [demosOn, setDemosOn] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => active && setDemosOn(Boolean(h?.demoAccounts)))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const { login, isSupabaseConfigured } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Page to return to after login (set by pages that redirect here).
   const from = location.state?.from?.pathname || '/';
 
-  // Signs in, then sends vendors to their dashboard and customers back where they came from.
+  // Signs in, then sends vendors to their dashboard, staff to the admin panel, and others back where they were.
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isLoading) return;
-    if (!email || !password) {
-      addToast('Please provide both email and password.', 'error');
-      return;
-    }
+    setError('');
+    if (!email || !password) return setError('Enter your email and password.');
 
     setIsLoading(true);
     const result = await login(email, password);
     setIsLoading(false);
 
-    if (result.success) {
-      addToast(`Welcome back, ${result.user?.firstName || 'friend'}!`);
-      if (result.user?.role === 'vendor') {
-        navigate('/dashboard');
-      } else {
-        navigate(from === '/login' ? '/' : from);
-      }
-    } else {
-      addToast(result.error || 'Login failed. Please check credentials.', 'error');
-    }
-  };
-
-  // Pre-fills the form with a demo account.
-  const fillDemo = (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
+    if (!result.success) return setError(result.error || 'That email and password don’t match.');
+    addToast(`Welcome back, ${result.user?.firstName || 'friend'}!`);
+    const role = result.user?.role;
+    if (from !== '/' && from !== '/login') navigate(from);
+    else if (role === 'vendor') navigate('/dashboard');
+    else if (role === 'admin') navigate('/admin');
+    else navigate('/');
   };
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        {/* Brand Lockup */}
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#2F5D3A] text-white flex items-center justify-center mx-auto shadow-md">
-            <ShoppingBag className="w-6 h-6 text-[#FAF6EE]" />
-          </div>
-          <h1 className="font-display text-3xl font-bold text-[#2F5D3A]">
-            Sign in to Basket
-          </h1>
-          <p className="text-xs text-stone-600">
-            Pre-order Ontario market harvest and manage stall inventory
-          </p>
+    <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
+      <div className="w-full max-w-[420px] flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="h-page m-0 text-[44px]">Sign in</h1>
+          <p className="m-0 text-muted">Pre-order from your market, or manage your stall.</p>
         </div>
 
         {!isSupabaseConfigured && (
-          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold">Supabase connection required</p>
-              <p className="text-[11px] leading-relaxed">
-                Add <code className="font-mono bg-amber-100 px-1 rounded">VITE_SUPABASE_URL</code>,{' '}
-                <code className="font-mono bg-amber-100 px-1 rounded">VITE_SUPABASE_ANON_KEY</code>, and{' '}
-                <code className="font-mono bg-amber-100 px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code> in{' '}
-                <code className="font-mono bg-amber-100 px-1 rounded">.env</code> to sign in.
-              </p>
+          <p className="m-0 px-3 py-2.5 rounded-lg bg-danger-soft border border-danger-line text-sm text-danger">
+            Supabase isn't configured yet. Add your keys to .env to sign in.
+          </p>
+        )}
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6 bk-card">
+          <label className="bk-label">
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="bk-input font-normal" required />
+          </label>
+          <label className="bk-label">
+            Password
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className="bk-input font-normal" required />
+          </label>
+          {error && <p className="m-0 text-sm text-danger" role="alert">{error}</p>}
+          <button type="submit" disabled={isLoading} className="bk-btn-primary h-12 text-[15px]">
+            {isLoading ? 'Signing in…' : 'Sign in'}
+          </button>
+          <p className="m-0 text-sm text-muted text-center">
+            New to Basket? <Link to="/signup" className="text-brand font-semibold">Create an account</Link>
+          </p>
+        </form>
+
+        {demosOn && (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 bk-eyebrow text-xs">Try a demo account</p>
+            <div className="flex gap-2">
+              {DEMO_ACCOUNTS.map((d) => (
+                <button
+                  key={d.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(d.email);
+                    setPassword(DEMO_PASSWORD);
+                  }}
+                  className="bk-btn-secondary flex-1"
+                >
+                  {d.label}
+                </button>
+              ))}
             </div>
           </div>
         )}
-
-        {/* Demo Credentials Callout Box */}
-        <div className="bg-[#FAF6EE] rounded-2xl p-5 border-2 border-[#2F5D3A]/20 shadow-xs space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C96F4A]">
-            <ShieldCheck className="w-4 h-4 text-[#C96F4A]" />
-            <span>Interactive Demo Credentials</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Customer Credentials */}
-            <div className="bg-white rounded-xl p-3 border border-stone-200 text-xs space-y-1.5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-1.5 font-bold text-[#2F5D3A]">
-                  <UserCheck className="w-3.5 h-3.5 text-[#2F5D3A]" />
-                  <span>Customer Account</span>
-                </div>
-                <div className="text-stone-600 font-mono text-[11px] pt-1 select-all">
-                  customer@basket.ca
-                </div>
-                <div className="text-stone-400 font-mono text-[10px]">Pass: demo1234</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => fillDemo('customer@basket.ca')}
-                className="w-full mt-2 py-1 px-2 rounded-lg bg-[#2F5D3A]/10 text-[#2F5D3A] hover:bg-[#2F5D3A]/20 font-bold text-[11px] transition-colors"
-              >
-                Use Customer
-              </button>
-            </div>
-
-            {/* Vendor Credentials */}
-            <div className="bg-white rounded-xl p-3 border border-stone-200 text-xs space-y-1.5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-1.5 font-bold text-[#C96F4A]">
-                  <Store className="w-3.5 h-3.5 text-[#C96F4A]" />
-                  <span>Vendor Account</span>
-                </div>
-                <div className="text-stone-600 font-mono text-[11px] pt-1 select-all">
-                  vendor@basket.ca
-                </div>
-                <div className="text-stone-400 font-mono text-[10px]">Pass: demo1234</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => fillDemo('vendor@basket.ca')}
-                className="w-full mt-2 py-1 px-2 rounded-lg bg-[#C96F4A]/10 text-[#C96F4A] hover:bg-[#C96F4A]/20 font-bold text-[11px] transition-colors"
-              >
-                Use Vendor
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2F5D3A]/15 shadow-sm space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-              Email Address
-            </label>
-            <div className="relative">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="customer@basket.ca"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-              <Mail className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-              <Lock className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3 px-4 rounded-xl bg-[#2F5D3A] text-[#FAF6EE] font-bold text-xs hover:bg-[#22442A] transition-all flex items-center justify-center gap-2 shadow-xs"
-          >
-            <span>{isLoading ? 'Signing In...' : 'Sign In'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-
-          <div className="text-center pt-2">
-            <span className="text-xs text-stone-500">Don't have an account? </span>
-            <Link to="/signup" className="text-xs font-bold text-[#C96F4A] hover:underline">
-              Create an account
-            </Link>
-          </div>
-        </form>
       </div>
-    </div>
+    </main>
   );
 }

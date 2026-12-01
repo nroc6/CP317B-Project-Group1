@@ -3,187 +3,132 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Store, ArrowLeft, Star } from 'lucide-react';
-import { fetchMarkets, fetchVendors } from '../data.js';
+import { fetchMarkets, fetchVendors, fetchProductsByIds } from '../data.js';
 import { isSupabaseConfigured } from '../lib/supabase.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
-import MarketCard from '../components/MarketCard.jsx';
+import { useFavouriteToggle } from '../hooks/useFavouriteToggle.js';
+import { distanceKm, formatKm, marketDays, useUserLocation } from '../lib/geo.js';
+import { HeartIcon, LetterTile, Page, PageTitle, ProductTile, priceText, ratingText } from '../components/ui.jsx';
 
-// /favourites — the signed-in user's saved markets and vendors.
+const TABS = ['Vendors', 'Markets', 'Items'];
+
+// /favourites — saved vendors, markets and items, one tab each.
 export default function Favourites() {
-  const { favourites, toggleFavourite, isAuthenticated } = useAuth();
-  const { addToast } = useToast();
+  const { favourites, isAuthenticated, authLoading } = useAuth();
+  const toggleFav = useFavouriteToggle();
+  const { location } = useUserLocation();
 
-  const [markets, setMarkets] = useState([]);
-  const [vendors, setVendors] = useState([]);
+  const [tab, setTab] = useState('Vendors');
+  const [catalog, setCatalog] = useState({ markets: [], vendors: [], products: [] });
   const [loading, setLoading] = useState(true);
 
-  // Load the full catalog once, then filter it by the user's favourite IDs.
+  // Favourites are stored as plain IDs, so look each one up as a market, vendor or product.
+  const idsKey = favourites.join(',');
   useEffect(() => {
-    let cancelled = false;
-    if (!isSupabaseConfigured) {
+    let active = true;
+    if (!isSupabaseConfigured || !isAuthenticated) {
       setLoading(false);
       return;
     }
-
-    setLoading(true);
-    Promise.all([fetchMarkets(), fetchVendors()])
-      .then(([mRows, vRows]) => {
-        if (!cancelled) {
-          setMarkets(mRows);
-          setVendors(vRows);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) addToast(err.message || 'Could not load favourites.', 'error');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
+    Promise.all([fetchMarkets(), fetchVendors(), fetchProductsByIds(favourites)])
+      .then(([markets, vendors, products]) => active && setCatalog({ markets, vendors, products }))
+      .catch(() => {})
+      .finally(() => active && setLoading(false));
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [addToast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey, isAuthenticated]);
 
-  const favMarkets = markets.filter((m) => favourites.includes(m.id));
-  const favVendors = vendors.filter((v) => favourites.includes(v.id));
+  const saved = useMemo(() => {
+    const ids = new Set(favourites);
+    const marketsById = Object.fromEntries(catalog.markets.map((m) => [m.id, m]));
+    return {
+      Vendors: catalog.vendors
+        .filter((v) => ids.has(v.id))
+        .map((v) => ({
+          id: v.id, type: 'vendor', target: v, href: `/vendors/${v.id}`, name: v.name,
+          line1: v.marketName, line2: `${ratingText(v)} · Pre-order`, category: v.category,
+        })),
+      Markets: catalog.markets
+        .filter((m) => ids.has(m.id))
+        .map((m) => {
+          const d = location ? distanceKm(location, m) : null;
+          return {
+            id: m.id, type: 'market', target: m, href: `/markets/${m.id}`, name: m.name,
+            line1: [d != null ? formatKm(d) : m.city, marketDays(m)].filter(Boolean).join(' · '),
+            line2: m.season, colourKey: 'market', letter: m.name.charAt(0),
+          };
+        }),
+      Items: catalog.products
+        .filter((p) => ids.has(p.id) && marketsById)
+        .map((p) => ({
+          id: p.id, type: 'product', target: p, href: `/vendors/${p.vendorId}`, name: p.name,
+          line1: p.vendorName, line2: priceText(p), product: true,
+        })),
+    };
+  }, [catalog, favourites, location]);
 
-  // Un-saves a vendor from the list.
-  const handleToggleVendor = async (vendorId) => {
-    try {
-      await toggleFavourite(vendorId, 'vendor');
-      addToast('Removed vendor from favourites.', 'info');
-    } catch (err) {
-      addToast(err.message || 'Could not update favourites.', 'error');
-    }
-  };
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <Page className="gap-6">
+        <PageTitle title="Favourites" subtitle="Sign in to save vendors, markets and items you like." />
+        <Link to="/login" state={{ from: { pathname: '/favourites' } }} className="bk-btn-primary self-start no-underline">Sign in</Link>
+      </Page>
+    );
+  }
+
+  const items = saved[tab];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-      <div>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#2F5D3A] transition-colors mb-3"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Markets</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <Heart className="w-6 h-6 text-[#C96F4A] fill-[#C96F4A]" />
-          <h1 className="font-display text-3xl font-bold text-[#2F5D3A]">
-            My Favourites
-          </h1>
-        </div>
-        <p className="text-xs sm:text-sm text-stone-600 mt-1">
-          Your saved Ontario markets and farm stalls for fast weekly pre-orders.
-        </p>
+    <Page className="gap-7">
+      <PageTitle title="Favourites" subtitle="Everything you've hearted, in one place." />
+
+      <div role="tablist" aria-label="Favourite type" className="flex gap-7 border-b border-line">
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="bk-tab">
+            {t}
+            <span className="text-[13px] text-muted font-medium">{saved[t].length}</span>
+          </button>
+        ))}
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[1, 2, 3, 4].map((idx) => (
-            <div
-              key={idx}
-              className="h-56 rounded-2xl bg-white border border-stone-200 animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        <>
-          {/* Saved Markets */}
-          {favMarkets.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="font-display text-xl font-bold text-[#232323] flex items-center gap-2">
-                <Store className="w-5 h-5 text-[#2F5D3A]" />
-                <span>Saved Markets ({favMarkets.length})</span>
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {favMarkets.map((market) => (
-                  <MarketCard key={market.id} market={market} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Saved Vendors */}
-          {favVendors.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="font-display text-xl font-bold text-[#232323]">
-                Saved Vendors ({favVendors.length})
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {favVendors.map((vendor) => (
-                  <div
-                    key={vendor.id}
-                    className="bg-white rounded-3xl p-5 border border-[#2F5D3A]/15 shadow-xs flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-2xl overflow-hidden bg-stone-100 shrink-0">
-                        <img
-                          src={vendor.image}
-                          alt={vendor.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div>
-                        <h4 className="font-display font-bold text-base text-[#232323]">
-                          {vendor.name}
-                        </h4>
-                        <p className="text-xs text-[#C96F4A] font-semibold">{vendor.stallLocation}</p>
-                        <div className="flex items-center gap-1 text-xs text-stone-500 mt-0.5">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          <span>{vendor.rating.toFixed(1)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleVendor(vendor.id)}
-                        className="p-2 rounded-xl border border-stone-200 text-[#C96F4A] hover:bg-[#FAF6EE]"
-                        aria-label="Remove vendor from favourites"
-                      >
-                        <Heart className="w-4 h-4 fill-[#C96F4A]" />
-                      </button>
-                      <Link
-                        to={`/vendors/${vendor.id}`}
-                        className="px-3 py-1.5 rounded-xl bg-[#2F5D3A] text-white text-xs font-bold hover:bg-[#22442A]"
-                      >
-                        Order
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* If empty */}
-          {favMarkets.length === 0 && favVendors.length === 0 && (
-            <div className="text-center py-16 bg-white rounded-3xl border border-dashed border-stone-300 p-8 space-y-3">
-              <Heart className="w-12 h-12 text-stone-300 mx-auto" />
-              <h3 className="font-display text-xl font-bold text-stone-700">
-                {isAuthenticated ? 'No favourites saved yet' : 'Log in to view saved favourites'}
-              </h3>
-              <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                Click the heart icon on any market or vendor to bookmark them here for fast weekly reservations.
-              </p>
-              <Link
-                to={isAuthenticated ? '/' : '/login'}
-                className="inline-block mt-2 px-4 py-2 rounded-xl bg-[#2F5D3A] text-white text-xs font-semibold"
-              >
-                {isAuthenticated ? 'Explore Markets' : 'Sign In'}
-              </Link>
-            </div>
-          )}
-        </>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))] gap-5">
+        {items.map((v) => (
+          <article key={v.id} className="grid grid-cols-[88px_minmax(0,1fr)_auto] gap-4 items-start p-4 bk-card">
+            {v.product ? (
+              <ProductTile id={v.id} size={88} />
+            ) : (
+              <LetterTile name={v.name} colourKey={v.colourKey || v.id} category={v.category} size={88} fontSize={44} />
+            )}
+            <span className="flex flex-col gap-0.5 min-w-0">
+              <Link to={v.href} className="font-semibold text-[17px] text-ink no-underline hover:underline">{v.name}</Link>
+              <span className="text-sm text-muted">{v.line1}</span>
+              <span className="text-sm">{v.line2}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => toggleFav(v.target, v.type)}
+              aria-label={`Remove ${v.name} from favourites`}
+              className="w-11 h-11 rounded-[10px] text-brand flex items-center justify-center cursor-pointer hover:bg-brand-soft"
+            >
+              <HeartIcon filled size={22} />
+            </button>
+          </article>
+        ))}
+      </div>
+      {!loading && items.length === 0 && (
+        <p className="m-0 py-8 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+          No saved {tab.toLowerCase()} yet.
+        </p>
       )}
-    </div>
+
+      <p className="m-0 flex items-center gap-2 text-sm text-muted">
+        <HeartIcon size={16} />
+        Tap the heart on any vendor, market or product to save it here.
+      </p>
+    </Page>
   );
 }

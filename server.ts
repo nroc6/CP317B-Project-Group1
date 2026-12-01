@@ -14,6 +14,8 @@ import { ProductModel } from './server/models/Product.ts';
 import { OrderModel, type OrderStatus } from './server/models/Order.ts';
 import { ReviewModel } from './server/models/Review.ts';
 import { FavouriteModel } from './server/models/Favourite.ts';
+import { AdminModel } from './server/models/Admin.ts';
+import { hasSellingColumns } from './server/models/schema.ts';
 
 dotenv.config();
 
@@ -71,15 +73,14 @@ const DEMO_VENDOR = {
 type DemoProfile = typeof DEMO_CUSTOMER | typeof DEMO_VENDOR;
 
 // Returns the existing auth user for a demo profile, creating it if needed.
-async function findOrCreateDemoUser(
-  existingUsers: Array<{ id: string; email?: string }>,
-  profile: DemoProfile,
-  password: string
-) {
-  const found = existingUsers.find((u) => u.email?.toLowerCase() === profile.email);
-  if (found) return found;
-
+// Finds a demo account by email (via its profiles row), creating it when missing.
+// Looking up by email instead of scanning the first page of users keeps the demo buttons working
+// however many accounts exist.
+async function findOrCreateDemoUser(profile: DemoProfile, password: string): Promise<{ id: string }> {
   const db = requireSupabaseAdmin();
+  const { data: existing } = await db.from('profiles').select('id').eq('email', profile.email).maybeSingle();
+  if (existing?.id) return { id: existing.id as string };
+
   const { data, error } = await db.auth.admin.createUser({
     email: profile.email,
     password,
@@ -88,29 +89,30 @@ async function findOrCreateDemoUser(
       first_name: profile.first_name,
       last_name: profile.last_name,
       role: profile.role,
-      // Stops the signup trigger from creating a new stall; the demo vendor is linked to seed data below.
       ...(profile.role === 'vendor' ? { skip_auto_vendor: 'true' } : {}),
     },
   });
-  if (error || !data.user) {
-    throw new DomainError(error?.message || `Failed to seed demo ${profile.role}.`, 500);
+  if (data?.user) return data.user;
+
+  // Already registered but no profile row yet: page through users until we find it.
+  if (error && /already|registered|exists/i.test(error.message)) {
+    for (let page = 1; page <= 50; page++) {
+      const { data: list, error: listErr } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+      if (listErr) break;
+      const found = (list?.users || []).find((u) => u.email?.toLowerCase() === profile.email);
+      if (found) return found;
+      if (!list?.users?.length || list.users.length < 1000) break;
+    }
   }
-  return data.user;
+  throw new DomainError(error?.message || `Failed to set up the demo ${profile.role}.`, 500);
 }
 
-// Ensures both demo accounts exist and are linked to the seeded vendor, orders, reviews and favourites.
 async function ensureDemoAccounts() {
   const db = requireSupabaseAdmin();
   const demoPassword = process.env.DEMO_ACCOUNT_PASSWORD || 'demo1234';
 
-  const { data: listData, error: listErr } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
-  if (listErr) {
-    throw new DomainError(listErr.message, 500);
-  }
-  const users = listData?.users || [];
-
-  const customerUser = await findOrCreateDemoUser(users, DEMO_CUSTOMER, demoPassword);
-  const vendorUser = await findOrCreateDemoUser(users, DEMO_VENDOR, demoPassword);
+  const customerUser = await findOrCreateDemoUser(DEMO_CUSTOMER, demoPassword);
+  const vendorUser = await findOrCreateDemoUser(DEMO_VENDOR, demoPassword);
 
   await db.from('profiles').upsert({ id: customerUser.id, ...DEMO_CUSTOMER });
   await db.from('profiles').upsert({ id: vendorUser.id, ...DEMO_VENDOR });
@@ -153,11 +155,21 @@ async function ensureDemoAccounts() {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '100kb' }));
+  // 100kb JSON bodies everywhere except photo uploads, which parse their own (bigger) body.
+  const smallJson = express.json({ limit: '100kb' });
+  app.use((req, res, next) => (/^\/api\/products\/[^/]+\/image$/.test(req.path) ? next() : smallJson(req, res, next)));
 
   // Health check: reports whether server-side Supabase credentials are present.
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, supabaseConfigured: isServerSupabaseConfigured });
+  app.get('/api/health', async (_req, res) => {
+    // Stock, weights and photos need the 2026-11-30 migration; the dashboard hides them until then.
+    const sellingFeatures = isServerSupabaseConfigured ? await hasSellingColumns().catch(() => true) : true;
+    res.json({
+      sellingFeatures,
+      ok: true,
+      supabaseConfigured: isServerSupabaseConfigured,
+      // The login page only shows the demo buttons when this is true.
+      demoAccounts: process.env.ENABLE_DEMO_ACCOUNTS !== 'false',
+    });
   });
 
   // Demo account bootstrap, called by the demo buttons on /login.
@@ -181,6 +193,14 @@ async function startServer() {
     })
   );
 
+  app.patch(
+    '/api/me',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ user: await UserModel.updateProfile(req.body || {}, req.actor!) });
+    })
+  );
+
   app.delete(
     '/api/account',
     requireActor,
@@ -196,6 +216,33 @@ async function startServer() {
     asyncHandler(async (req, res) => {
       const product = await ProductModel.create(req.body || {}, req.actor!);
       res.status(201).json({ product });
+    })
+  );
+
+  app.get(
+    '/api/products/mine',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ products: await ProductModel.listMine(req.actor!) });
+    })
+  );
+
+  app.post(
+    '/api/products/restock',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ products: await ProductModel.restock(req.actor!) });
+    })
+  );
+
+  // Photos arrive as a resized data URL, so this route allows a bigger body than the 100kb default.
+  app.post(
+    '/api/products/:id/image',
+    requireActor, // check sign-in first (header only) so strangers can't make us parse 3 MB bodies
+    express.json({ limit: '3mb' }),
+    asyncHandler(async (req, res) => {
+      const product = await ProductModel.setImage(req.params.id, req.body?.dataUrl, req.actor!);
+      res.json({ product });
     })
   );
 
@@ -272,11 +319,52 @@ async function startServer() {
     })
   );
 
+  // --- Staff: vendor approval queue (admin role only; enforced in AdminModel) ---
+  app.get(
+    '/api/admin/vendors/pending',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ vendors: await AdminModel.listPendingVendors(req.actor!) });
+    })
+  );
+
+  app.post(
+    '/api/admin/vendors/:id/approve',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ vendor: await AdminModel.setApproval(req.params.id, true, req.actor!) });
+    })
+  );
+
+  app.post(
+    '/api/admin/vendors/:id/unapprove',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json({ vendor: await AdminModel.setApproval(req.params.id, false, req.actor!) });
+    })
+  );
+
+  app.post(
+    '/api/admin/vendors/:id/reject',
+    requireActor,
+    asyncHandler(async (req, res) => {
+      res.json(await AdminModel.rejectVendor(req.params.id, req.actor!));
+    })
+  );
+
   // API error handler: turns thrown errors into { error } JSON with their statusCode (default 500).
-  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const code = Number((err as { statusCode?: number })?.statusCode);
-    const statusCode = code >= 400 ? code : 500;
-    const message = err instanceof Error ? err.message : 'Internal server error';
+  // Problems the user can fix (4xx: "only 4 jars left", "sign in first") keep their message.
+  // Server/database failures (5xx) are logged here and shown as a plain message, so database
+  // details never reach the browser.
+  app.use('/api', (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const code = Number((err as { statusCode?: number; status?: number })?.statusCode ?? (err as { status?: number })?.status);
+    const statusCode = code >= 400 && code < 600 ? code : 500;
+    if (statusCode >= 500) {
+      console.error(`[api] ${req.method} ${req.originalUrl} failed:`, err);
+      res.status(statusCode).json({ error: 'Something went wrong on our side. Please try again in a moment.' });
+      return;
+    }
+    const message = err instanceof Error ? err.message : 'Request failed.';
     res.status(statusCode).json({ error: message });
   });
 

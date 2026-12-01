@@ -9,7 +9,7 @@ export interface Actor {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'customer' | 'vendor';
+  role: 'customer' | 'vendor' | 'admin';
   city?: string | null;
   vendorId?: string | null;
   vendorName?: string | null;

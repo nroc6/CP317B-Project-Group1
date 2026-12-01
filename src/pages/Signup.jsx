@@ -5,11 +5,15 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Lock, Mail, User, ArrowRight, Store, AlertCircle, Info, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
-// /signup — customer or vendor registration form.
+const ROLES = [
+  { id: 'customer', title: 'I’m shopping', body: 'Pre-order and pick up at the market.' },
+  { id: 'vendor', title: 'I sell at a market', body: 'List products. Staff approve new stalls first.' },
+];
+
+// /signup — create a customer or vendor account.
 export default function Signup() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -17,7 +21,7 @@ export default function Signup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('customer'); // 'customer' or 'vendor'
+  const [role, setRole] = useState('customer');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState('');
@@ -26,274 +30,113 @@ export default function Signup() {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  // Validates the form, creates the account, then routes by role (or shows the confirm-email screen).
   const handleSignup = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMsg('');
 
-    // Validation
-    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
-      setErrorMsg('Please complete all required fields.');
-      return;
-    }
-
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      setErrorMsg('Please enter a valid email address.');
-      return;
-    }
-
-    if (password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters in length.');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match. Please re-enter.');
-      return;
-    }
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) return setErrorMsg('Please fill in your name and email.');
+    if (!/\S+@\S+\.\S+/.test(email)) return setErrorMsg('Please enter a valid email address.');
+    if (password.length < 6) return setErrorMsg('Use at least 6 characters for your password.');
+    if (password !== confirmPassword) return setErrorMsg('The two passwords don’t match.');
 
     setIsSubmitting(true);
-    const res = await signup({
-      firstName,
-      lastName,
-      email,
-      password,
-      role,
-      vendorName: role === 'vendor' ? vendorName : undefined,
-    });
+    const res = await signup({ firstName, lastName, email, password, role, vendorName: role === 'vendor' ? vendorName : undefined });
     setIsSubmitting(false);
 
-    if (res.success) {
-      if (res.requiresEmailConfirmation) {
-        setConfirmationEmail(email.trim().toLowerCase());
-        addToast('Check your email to confirm your Basket account.', 'info', 6000);
-        return;
-      }
-
-      if (role === 'vendor') {
-        addToast('Vendor registration submitted! Application is pending admin approval.', 'info', 5000);
-        navigate('/dashboard');
-      } else {
-        addToast(`Welcome to Basket, ${firstName}! You can now reserve fresh market goods.`);
-        navigate('/');
-      }
+    if (!res.success) return setErrorMsg(res.error || 'Could not create your account.');
+    if (res.requiresEmailConfirmation) {
+      setConfirmationEmail(email.trim().toLowerCase());
+      return;
+    }
+    if (role === 'vendor') {
+      addToast('Stall submitted. Staff will approve it before shoppers can see it.', 'info', 5000);
+      navigate('/dashboard');
     } else {
-      setErrorMsg(res.error || 'Failed to create account.');
+      addToast(`Welcome to Basket, ${firstName}!`);
+      navigate('/');
     }
   };
 
-  // Shown instead of the form when Supabase requires email confirmation.
   if (confirmationEmail) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-white rounded-3xl p-8 border-2 border-[#2F5D3A]/20 shadow-md text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-emerald-100 text-[#2F5D3A] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <h1 className="font-display text-2xl font-bold text-[#2F5D3A]">Confirm Your Email</h1>
-          <p className="text-xs text-stone-600 leading-relaxed">
-            We sent a confirmation link to <strong className="text-[#232323]">{confirmationEmail}</strong>.
-            Open the link to activate your account, then sign in.
+      <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
+        <div className="w-full max-w-[420px] flex flex-col gap-4">
+          <h1 className="h-page m-0 text-[40px]">Check your email</h1>
+          <p className="m-0 text-ink-3">
+            We sent a confirmation link to <strong className="text-ink">{confirmationEmail}</strong>. Open it to activate your account, then sign in.
           </p>
-          <Link
-            to="/login"
-            className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-[#2F5D3A] text-[#FAF6EE] font-bold text-xs hover:bg-[#22442A] transition-colors"
-          >
-            <span>Go to Sign In</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <Link to="/login" className="bk-btn-primary self-start no-underline">Go to sign in</Link>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        {/* Brand Lockup */}
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#2F5D3A] text-white flex items-center justify-center mx-auto shadow-md">
-            <ShoppingBag className="w-6 h-6 text-[#FAF6EE]" />
-          </div>
-          <h1 className="font-display text-3xl font-bold text-[#2F5D3A]">
-            Join Basket
-          </h1>
-          <p className="text-xs text-stone-600">
-            Pre-order from Ontario growers or list your local market harvest
+    <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
+      <div className="w-full max-w-[480px] flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="h-page m-0 text-[44px]">Create an account</h1>
+          <p className="m-0 text-muted">
+            Already have one? <Link to="/login" className="text-brand font-semibold">Sign in</Link>
           </p>
         </div>
 
-        {/* Role Toggle Selector */}
-        <div className="bg-white p-1 rounded-2xl border border-[#2F5D3A]/20 shadow-xs flex items-center">
-          <button
-            type="button"
-            onClick={() => setRole('customer')}
-            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              role === 'customer'
-                ? 'bg-[#2F5D3A] text-[#FAF6EE] shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
-          >
-            <User className="w-4 h-4" />
-            <span>I'm a Customer</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setRole('vendor')}
-            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              role === 'vendor'
-                ? 'bg-[#2F5D3A] text-[#FAF6EE] shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
-          >
-            <Store className="w-4 h-4" />
-            <span>I'm an Ontario Vendor</span>
-          </button>
-        </div>
-
-        {/* Vendor Pending Approval Notice */}
-        {role === 'vendor' && (
-          <div className="bg-[#FAF6EE] border-2 border-[#C96F4A]/40 rounded-2xl p-4 text-xs text-[#232323] space-y-1.5 animate-in fade-in duration-200">
-            <div className="flex items-center gap-1.5 font-bold text-[#C96F4A]">
-              <Info className="w-4 h-4 text-[#C96F4A] shrink-0" />
-              <span>Pending Admin Approval</span>
-            </div>
-            <p className="text-stone-600 text-[11px] leading-relaxed">
-              Vendor accounts require verification to ensure authentic Ontario farm provenance. Publishing products unlocks once an administrator approves your farm stand in Supabase.
-            </p>
+        <form onSubmit={handleSignup} className="flex flex-col gap-4 p-6 bk-card">
+          <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-2">
+            {ROLES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                role="radio"
+                aria-checked={role === r.id}
+                onClick={() => setRole(r.id)}
+                className={`text-left p-3.5 rounded-[10px] border cursor-pointer ${
+                  role === r.id ? 'border-ink bg-soft shadow-[inset_0_0_0_1px_#1C1B17]' : 'border-line-2 bg-white hover:border-ink-3'
+                }`}
+              >
+                <span className="block font-semibold text-sm">{r.title}</span>
+                <span className="block text-[13px] text-muted mt-0.5">{r.body}</span>
+              </button>
+            ))}
           </div>
-        )}
 
-        {/* Error message */}
-        {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {/* Signup Form */}
-        <form onSubmit={handleSignup} className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2F5D3A]/15 shadow-sm space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                First Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="Sarah"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Last Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="Martin"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-            </div>
+            <label className="bk-label">
+              First name
+              <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" className="bk-input font-normal" />
+            </label>
+            <label className="bk-label">
+              Last name
+              <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" className="bk-input font-normal" />
+            </label>
           </div>
-
           {role === 'vendor' && (
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Farm Stand / Business Name
-              </label>
-              <input
-                type="text"
-                value={vendorName}
-                onChange={(e) => setVendorName(e.target.value)}
-                placeholder="e.g. Elmira Heritage Gardens"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-            </div>
+            <label className="bk-label">
+              Stall name
+              <input type="text" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="e.g. Hillside Apiary" className="bk-input font-normal" />
+            </label>
           )}
-
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Email Address *
+          <label className="bk-label">
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="bk-input font-normal" />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="bk-label">
+              Password
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className="bk-input font-normal" />
             </label>
-            <div className="relative">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.ca"
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-              <Mail className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Password (min 6 characters) *
+            <label className="bk-label">
+              Confirm password
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" className="bk-input font-normal" />
             </label>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-              <Lock className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            </div>
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Confirm Password *
-            </label>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-300 text-xs text-[#232323] focus:outline-none focus:ring-2 focus:ring-[#2F5D3A]"
-              />
-              <Lock className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3 px-4 rounded-xl bg-[#2F5D3A] text-[#FAF6EE] font-bold text-xs hover:bg-[#22442A] transition-all flex items-center justify-center gap-2 shadow-xs disabled:opacity-60"
-          >
-            <span>
-              {isSubmitting
-                ? 'Creating Account...'
-                : `Create ${role === 'vendor' ? 'Vendor' : 'Customer'} Account`}
-            </span>
-            <ArrowRight className="w-4 h-4" />
+          {errorMsg && <p className="m-0 text-sm text-danger" role="alert">{errorMsg}</p>}
+          <button type="submit" disabled={isSubmitting} className="bk-btn-primary h-12 text-[15px]">
+            {isSubmitting ? 'Creating account…' : role === 'vendor' ? 'Submit my stall' : 'Create account'}
           </button>
-
-          <div className="text-center pt-2">
-            <span className="text-xs text-stone-500">Already have an account? </span>
-            <Link to="/login" className="text-xs font-bold text-[#C96F4A] hover:underline">
-              Log in
-            </Link>
-          </div>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
