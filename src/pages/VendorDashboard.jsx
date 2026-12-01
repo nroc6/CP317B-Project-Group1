@@ -138,7 +138,8 @@ function resizePhoto(file) {
 }
 
 // Right-hand side panel for adding, editing or duplicating a product, with a live shopper preview.
-function ProductPanel({ mode, initial, onSave, onClose, saving }) {
+// `features` is false until the database update (migration) has run: stock, weights and photos are hidden then.
+function ProductPanel({ mode, initial, onSave, onClose, saving, features = true }) {
   const [form, setForm] = useState(initial);
   const [photo, setPhoto] = useState(undefined); // undefined = unchanged, null = removed, string = new data URL
   const [photoError, setPhotoError] = useState('');
@@ -233,7 +234,13 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
         <div className="flex-1 overflow-y-auto">
           <div className="flex flex-wrap gap-8 px-7 py-6 items-start">
             <div className="flex-[1_1_380px] min-w-0 flex flex-col gap-6">
+              {!features && (
+                <p className="m-0 px-4 py-3 rounded-[10px] bg-soft text-sm text-ink-2">
+                  Photos, stock limits and selling by weight turn on once the database update has been run. Until then, products save the simple way.
+                </p>
+              )}
               {/* Photo */}
+              {features && (
               <section className={fieldGroup}>
                 <h3 className={groupTitle}>Photo</h3>
                 <div className="flex items-center gap-4">
@@ -254,6 +261,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                   </div>
                 </div>
               </section>
+              )}
 
               {/* Basics */}
               <section className={fieldGroup}>
@@ -273,6 +281,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
               {/* How it's sold */}
               <section className={fieldGroup}>
                 <h3 className={groupTitle}>How it's sold</h3>
+                {features && (
                 <div role="radiogroup" aria-label="Sold by" className="grid grid-cols-3 gap-2">
                   {SOLD_BY_OPTIONS.map((o) => {
                     const on = form.soldBy === o.id;
@@ -291,6 +300,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                     );
                   })}
                 </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <label className="bk-label">
@@ -300,7 +310,14 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                       <input className="bk-input font-normal w-full pl-7" type="number" min="0.01" max="10000" step="0.01" inputMode="decimal" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="0.00" />
                     </span>
                   </label>
-                  {weighed ? (
+                  {!features ? (
+                    <label className="bk-label">
+                      Sold as
+                      <select className="bk-input font-normal" value={form.unit} onChange={(e) => set('unit', e.target.value)}>
+                        {[...EACH_UNITS, ...WEIGHT_UNITS].map((u) => <option key={u} value={u}>{u === 'each' ? 'Single item (each)' : u}</option>)}
+                      </select>
+                    </label>
+                  ) : weighed ? (
                     <label className="bk-label">
                       Weight unit
                       <select className="bk-input font-normal" value={form.unit} onChange={(e) => setWeightUnit(e.target.value)}>
@@ -317,7 +334,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                   )}
                 </div>
 
-                {form.soldBy === SOLD_BY.WEIGHT && (
+                {features && form.soldBy === SOLD_BY.WEIGHT && (
                   <label className="bk-label">
                     Shoppers order in steps of
                     <select className="bk-input font-normal" value={form.weightStep} onChange={(e) => set('weightStep', Number(e.target.value))}>
@@ -325,20 +342,22 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                     </select>
                   </label>
                 )}
-                {form.soldBy === SOLD_BY.PIECES && (
+                {features && form.soldBy === SOLD_BY.PIECES && (
                   <label className="bk-label">
                     One piece weighs about ({form.unit})
                     <input className="bk-input font-normal" type="number" min="0.01" max="50" step="0.01" inputMode="decimal" value={form.approxWeight} onChange={(e) => set('approxWeight', e.target.value)} placeholder={form.unit === 'lb' ? 'e.g. 0.8' : 'e.g. 0.4'} />
                   </label>
                 )}
-                {weighed && (
+                {features && weighed && (
                   <p className="m-0 text-xs text-muted">Shoppers see an estimated price. You weigh it at the stall and charge the real amount at pickup.</p>
                 )}
               </section>
 
               {/* Stock */}
               <section className={fieldGroup}>
-                <h3 className={groupTitle}>Stock</h3>
+                <h3 className={groupTitle}>{features ? 'Stock' : 'Availability'}</h3>
+                {features && (
+                <>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="bk-label">
                     Usual amount per market day
@@ -360,6 +379,8 @@ function ProductPanel({ mode, initial, onSave, onClose, saving }) {
                 <p className="m-0 text-xs text-muted">
                   Pre-orders stop automatically when it runs out. "Restock for next market day" refills it to the usual amount. Leave blank for no limit.
                 </p>
+                </>
+                )}
                 <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
                   <input type="checkbox" checked={form.isAvailable} onChange={(e) => set('isAvailable', e.target.checked)} className="w-4 h-4 accent-brand" />
                   Available this week
@@ -483,6 +504,18 @@ export default function VendorDashboard() {
   const [products, setProducts] = useState([]);
   const [panel, setPanel] = useState(null); // null | { mode: 'new' | 'edit' | 'duplicate', product? }
   const [restocking, setRestocking] = useState(false);
+  // False until the database update (migration) has run; then stock, weights and photos switch on.
+  const [features, setFeatures] = useState(true);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => active && h && setFeatures(h.sellingFeatures !== false))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [saving, setSaving] = useState(false);
   const [day, setDay] = useState('');
 
@@ -542,14 +575,16 @@ export default function VendorDashboard() {
     setSaving(true);
     const isEdit = panel?.mode === 'edit';
     const num = (v) => (v === '' || v == null ? null : Number(v));
+    // Before the database update there's no "how it's sold" choice: lb/kg means by weight in whole units.
+    const soldBy = features ? form.soldBy : WEIGHT_UNITS.includes(form.unit) ? SOLD_BY.WEIGHT : SOLD_BY.EACH;
     const body = {
       name: form.name.trim(),
       price: parseFloat(form.price),
       category: form.category,
-      soldBy: form.soldBy,
+      soldBy,
       unit: form.unit,
-      weightStep: form.soldBy === SOLD_BY.WEIGHT ? Number(form.weightStep) : null,
-      approxWeight: form.soldBy === SOLD_BY.PIECES ? parseFloat(form.approxWeight) : null,
+      weightStep: soldBy === SOLD_BY.WEIGHT ? (features ? Number(form.weightStep) : 1) : null,
+      approxWeight: soldBy === SOLD_BY.PIECES ? parseFloat(form.approxWeight) : null,
       weeklyStock: num(form.weeklyStock),
       description: form.description.trim(),
       isAvailable: form.isAvailable,
@@ -572,7 +607,7 @@ export default function VendorDashboard() {
       } else {
         product = (await apiRequest('/api/products', { method: 'POST', body: JSON.stringify(body) }, accessToken)).product;
       }
-      if (typeof photo === 'string') {
+      if (features && typeof photo === 'string') {
         try {
           product = (await apiRequest(`/api/products/${encodeURIComponent(product.id)}/image`, { method: 'POST', body: JSON.stringify({ dataUrl: photo }) }, accessToken)).product;
         } catch (err) {
@@ -762,6 +797,7 @@ export default function VendorDashboard() {
         <ProductPanel
           key={`${panel.mode}-${panel.product?.id || 'new'}`}
           mode={panel.mode}
+          features={features}
           initial={panelInitial}
           onSave={saveProduct}
           onClose={closePanel}
@@ -834,7 +870,7 @@ export default function VendorDashboard() {
           <div className="flex items-center justify-between gap-3">
             <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em]">Products</h1>
             <span className="flex flex-wrap gap-2">
-              {restockButton}
+              {features && restockButton}
               {addButton}
             </span>
           </div>

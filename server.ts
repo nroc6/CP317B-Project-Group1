@@ -15,6 +15,7 @@ import { OrderModel, type OrderStatus } from './server/models/Order.ts';
 import { ReviewModel } from './server/models/Review.ts';
 import { FavouriteModel } from './server/models/Favourite.ts';
 import { AdminModel } from './server/models/Admin.ts';
+import { hasSellingColumns } from './server/models/schema.ts';
 
 dotenv.config();
 
@@ -159,8 +160,11 @@ async function startServer() {
   app.use((req, res, next) => (/^\/api\/products\/[^/]+\/image$/.test(req.path) ? next() : smallJson(req, res, next)));
 
   // Health check: reports whether server-side Supabase credentials are present.
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
+    // Stock, weights and photos need the 2026-11-30 migration; the dashboard hides them until then.
+    const sellingFeatures = isServerSupabaseConfigured ? await hasSellingColumns().catch(() => true) : true;
     res.json({
+      sellingFeatures,
       ok: true,
       supabaseConfigured: isServerSupabaseConfigured,
       // The login page only shows the demo buttons when this is true.

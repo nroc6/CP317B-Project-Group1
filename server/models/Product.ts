@@ -5,6 +5,7 @@
 
 import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
 import { type Actor, DomainError, cleanString } from './types.ts';
+import { NEW_PRODUCT_COLUMNS, OLD_CATEGORY_FOR, hasSellingColumns, isCheckViolation, isMissingColumnError, withoutColumns } from './schema.ts';
 
 import {
   CATEGORIES,
@@ -242,11 +243,20 @@ export const ProductModel = {
     const fields = validateProductFields(input, true);
     const db = requireSupabaseAdmin();
 
-    const { data, error } = await db
-      .from('products')
-      .insert({ id: `p-${crypto.randomUUID()}`, vendor_id: vendorId, ...fields })
-      .select('*')
-      .single();
+    let row: Record<string, unknown> = { id: `p-${crypto.randomUUID()}`, vendor_id: vendorId, ...fields };
+    const insert = () => db.from('products').insert(row).select('*').single();
+    let { data, error } = await insert();
+
+    // Database not updated yet: save without the new columns (no stock/weights/photo).
+    if (error && isMissingColumnError(error)) {
+      row = withoutColumns(row, NEW_PRODUCT_COLUMNS);
+      ({ data, error } = await insert());
+    }
+    // An old rule that only allows the old category names.
+    if (error && isCheckViolation(error) && OLD_CATEGORY_FOR[row.category as string]) {
+      row = { ...row, category: OLD_CATEGORY_FOR[row.category as string] };
+      ({ data, error } = await insert());
+    }
 
     if (error || !data) {
       throw new DomainError(error?.message || 'Failed to create product.', 500);
@@ -269,11 +279,26 @@ export const ProductModel = {
       throw new DomainError('You changed how this is sold, so re-enter how much is left (in the new units).', 400);
     }
 
-    let query = requireSupabaseAdmin().from('products').update(updates).eq('id', productId).eq('vendor_id', vendorId);
-    if ('stock_left' in updates && input.stockLeftWas !== undefined) {
-      query = input.stockLeftWas === null ? query.is('stock_left', null) : query.eq('stock_left', Number(input.stockLeftWas));
+    const run = (fields: Record<string, unknown>, checkStock: boolean) => {
+      let query = requireSupabaseAdmin().from('products').update(fields).eq('id', productId).eq('vendor_id', vendorId);
+      if (checkStock && 'stock_left' in fields && input.stockLeftWas !== undefined) {
+        query = input.stockLeftWas === null ? query.is('stock_left', null) : query.eq('stock_left', Number(input.stockLeftWas));
+      }
+      return query.select('*');
+    };
+    let { data, error } = await run(updates, true);
+
+    // Database not updated yet: save the fields it has; the new ones (stock, weights, photo) are skipped.
+    if (error && isMissingColumnError(error)) {
+      const basic = withoutColumns(updates, NEW_PRODUCT_COLUMNS);
+      if (Object.keys(basic).length === 0) {
+        throw new DomainError('Stock, selling by weight and photos turn on after the database update. Ask your team to run the migration.', 409);
+      }
+      ({ data, error } = await run(basic, false));
     }
-    const { data, error } = await query.select('*');
+    if (error && isCheckViolation(error) && OLD_CATEGORY_FOR[updates.category as string]) {
+      ({ data, error } = await run({ ...updates, category: OLD_CATEGORY_FOR[updates.category as string] }, true));
+    }
 
     if (error) {
       throw new DomainError(error.message, 500);
@@ -305,6 +330,9 @@ export const ProductModel = {
   // Products the vendor switched off stay off.
   async restock(actor: Actor) {
     const vendorId = assertApprovedVendor(actor);
+    if (!(await hasSellingColumns())) {
+      throw new DomainError('Stock tracking turns on after the database update. Ask your team to run the migration.', 409);
+    }
     const db = requireSupabaseAdmin();
     const { data: rows, error } = await db
       .from('products')
@@ -331,6 +359,9 @@ export const ProductModel = {
   // Saves a product photo (a resized JPEG/PNG/WebP data URL from the browser) to Supabase Storage.
   async setImage(productId: string, dataUrl: unknown, actor: Actor) {
     const vendorId = assertApprovedVendor(actor);
+    if (!(await hasSellingColumns())) {
+      throw new DomainError('Product photos turn on after the database update. Ask your team to run the migration.', 409);
+    }
     const match = typeof dataUrl === 'string' ? dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/) : null;
     if (!match) {
       throw new DomainError('Upload a JPEG, PNG or WebP photo.', 400);

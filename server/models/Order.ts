@@ -5,6 +5,7 @@
 
 import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
 import { type Actor, DomainError, cleanString, toDateOnly } from './types.ts';
+import { NEW_ORDER_ITEM_COLUMNS, isMissingColumnError, withoutColumns } from './schema.ts';
 import { MAX_PER_LINE, SOLD_BY, isValidQty, lineCents, qtyText, round3, selling } from '../../src/lib/selling.js';
 
 export type OrderStatus = 'awaiting_pickup' | 'completed' | 'cancelled' | 'no_show';
@@ -162,6 +163,7 @@ async function adjustStock(
       .select('stock_left, weekly_stock, sold_by')
       .eq('id', productId)
       .maybeSingle();
+    if (error && isMissingColumnError(error)) return true; // database not updated yet: no stock tracking
     if (error) throw new DomainError(error.message, 500);
     if (!row || row.stock_left == null) return true;
     if (opts.soldBy && (row.sold_by || SOLD_BY.EACH) !== opts.soldBy) return true;
@@ -351,7 +353,13 @@ export const OrderModel = {
         createdOrderIds.push(orderId);
 
         const itemsPayload = group.items.map((item) => ({ order_id: orderId, ...item }));
-        const { error: itemsErr } = await db.from('order_items').insert(itemsPayload);
+        let { error: itemsErr } = await db.from('order_items').insert(itemsPayload);
+        if (itemsErr && isMissingColumnError(itemsErr)) {
+          // Database not updated yet: save the items without the new snapshot columns.
+          ({ error: itemsErr } = await db
+            .from('order_items')
+            .insert(itemsPayload.map((item) => withoutColumns(item as Record<string, unknown>, NEW_ORDER_ITEM_COLUMNS))));
+        }
         if (itemsErr) {
           throw new DomainError(itemsErr.message, 500);
         }
