@@ -292,7 +292,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving, features = true 
                         role="radio"
                         aria-checked={on}
                         onClick={() => setSoldBy(o.id)}
-                        className={`flex flex-col gap-1 text-left p-3 rounded-[10px] border cursor-pointer ${on ? 'border-ink bg-soft shadow-[inset_0_0_0_1px_#1C1B17]' : 'border-line-2 bg-white hover:border-ink-3'}`}
+                        className={`flex flex-col gap-1 text-left p-3 rounded-[10px] border cursor-pointer ${on ? 'border-brand bg-brand-soft shadow-[inset_0_0_0_1px_var(--color-brand)]' : 'border-line-2 bg-white hover:border-ink-3'}`}
                       >
                         <span className="font-semibold text-sm">{o.label}</span>
                         <span className="text-xs text-muted leading-snug">{o.hint}</span>
@@ -681,6 +681,16 @@ export default function VendorDashboard() {
   };
 
   const transition = async (o, status) => {
+    if (status === 'no_show') {
+      const ok = await confirm({
+        title: `Mark ${o.customerName?.split(' ')[0] || 'this customer'}'s order as a no-show?`,
+        body: `Order ${o.id} closes as a missed pickup. This can't be undone.`,
+        confirmLabel: 'Mark no-show',
+        cancelLabel: 'Keep order open',
+        danger: true,
+      });
+      if (!ok) return;
+    }
     try {
       await transitionOrderStatus(o.id, status);
       addToast(status === 'completed' ? `${o.id} marked picked up.` : `${o.id} marked as missed.`);
@@ -708,7 +718,7 @@ export default function VendorDashboard() {
   };
 
   const productList = (limit) => (
-    <ul className="list-none m-0 p-0 border-t border-ink">
+    <ul className="list-none m-0 p-0 border-t border-brand">
       {(limit ? products.slice(0, limit) : products).map((p) => {
         const outOfStock = p.isAvailable && !isInStock(p);
         return (
@@ -744,7 +754,7 @@ export default function VendorDashboard() {
   );
 
   const orderList = (list, { showStatus = false } = {}) => (
-    <ul className="list-none m-0 p-0 border-t border-ink">
+    <ul className="list-none m-0 p-0 border-t border-brand">
       {list.map((o) => (
         <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center py-3.5 border-b border-line">
           <span className="flex flex-col gap-0.5">
@@ -829,7 +839,7 @@ export default function VendorDashboard() {
               <h2 className={sectionTitle}>Pre-ordered so far</h2>
               <span className="text-[13px] text-muted">How much of each product to bring.</span>
             </div>
-            <div className="flex flex-col border-t border-ink">
+            <div className="flex flex-col border-t border-brand">
               {totals.map((t) => (
                 <div key={t.id} className="grid grid-cols-[minmax(120px,200px)_minmax(0,1fr)_140px] gap-5 items-center py-4 border-b border-line">
                   <span className="font-semibold">{t.name}</span>

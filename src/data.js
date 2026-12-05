@@ -207,7 +207,7 @@ export async function fetchMarketById(marketId) {
   const [ratingMap, { data: productRows }] = await Promise.all([
     computeVendorRatingMap(client, vendorIds),
     vendorIds.length
-      ? client.from('products').select('vendor_id, name, category').in('vendor_id', vendorIds)
+      ? client.from('products').select('vendor_id, name, category, is_available').in('vendor_id', vendorIds)
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -215,7 +215,7 @@ export async function fetchMarketById(marketId) {
   const productsByVendor = new Map();
   for (const row of productRows || []) {
     const list = productsByVendor.get(row.vendor_id) || [];
-    list.push({ name: row.name, category: row.category });
+    list.push({ name: row.name, category: row.category, isAvailable: row.is_available !== false });
     productsByVendor.set(row.vendor_id, list);
   }
 

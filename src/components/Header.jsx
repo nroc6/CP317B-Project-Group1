@@ -38,8 +38,8 @@ export default function Header() {
   };
 
   const navClass = ({ isActive }) =>
-    `flex items-center gap-1.5 py-1 border-b-2 no-underline ${
-      isActive ? 'text-ink font-semibold border-ink' : 'text-ink-3 border-transparent hover:text-ink'
+    `flex items-center gap-1.5 py-1 border-b-2 no-underline transition-colors ${
+      isActive ? 'text-white font-semibold border-leaf' : 'text-side-text border-transparent hover:text-white hover:border-white/40'
     }`;
 
   const marketsActive = location.pathname === '/' || location.pathname.startsWith('/markets') || location.pathname.startsWith('/vendors');
@@ -48,9 +48,9 @@ export default function Header() {
     <form
       onSubmit={handleSearch}
       role="search"
-      className={`${narrow ? 'w-full h-11' : 'flex-[1_1_420px] max-w-[720px] h-12'} flex items-center gap-2.5 pl-4 pr-1.5 border-[1.5px] border-ink rounded-xl bg-white box-border`}
+      className={`${narrow ? 'w-full h-11' : 'flex-[1_1_420px] max-w-[720px] h-12'} flex items-center gap-2.5 pl-4 pr-1.5 border-[1.5px] border-transparent rounded-xl bg-white text-ink box-border shadow-soft transition-shadow focus-within:border-leaf focus-within:ring-4 focus-within:ring-leaf/30`}
     >
-      <SearchIcon size={18} color="#1C1B17" />
+      <SearchIcon size={18} color="var(--color-brand)" />
       <label htmlFor="global-search" className="sr-only">Search products, vendors or markets</label>
       <input
         id="global-search"
@@ -60,7 +60,7 @@ export default function Header() {
         placeholder={narrow ? 'Tomatoes, honey, St. Jacobs…' : 'Search tomatoes, honey, St. Jacobs…'}
         className="flex-1 min-w-0 border-0 outline-none bg-transparent text-[15px] placeholder:text-faint"
       />
-      <button type="submit" className={`${narrow ? 'h-8' : 'h-9'} px-3 rounded-lg bg-soft text-sm font-medium hover:bg-line`}>
+      <button type="submit" className={`${narrow ? 'h-8' : 'h-9'} px-3 rounded-lg bg-brand text-white text-sm font-medium cursor-pointer transition-colors hover:bg-brand-dark`}>
         Search
       </button>
     </form>
@@ -72,14 +72,14 @@ export default function Header() {
     <Link
       to="/login"
       aria-label="Sign in"
-      className="w-11 h-11 rounded-full border border-line-2 bg-white flex items-center justify-center hover:border-ink"
+      className="w-11 h-11 rounded-full border border-line-2 bg-white text-brand-dark flex items-center justify-center transition-colors hover:bg-brand-soft"
     >
       <PersonIcon />
     </Link>
   );
 
   const cartBadge = cartItemCount > 0 && (
-    <span className="min-w-5 h-5 px-1.5 rounded-full bg-ink text-white text-xs font-semibold flex items-center justify-center">
+    <span key={cartItemCount} className="min-w-5 h-5 px-1.5 rounded-full bg-leaf text-brand-dark text-xs font-bold flex items-center justify-center animate-bump">
       {cartItemCount}
     </span>
   );
@@ -87,12 +87,12 @@ export default function Header() {
   // Phones: logo + icon buttons on one row, search underneath (about 110px instead of 150px).
   if (narrow) {
     const iconClass = ({ isActive }) =>
-      `relative w-11 h-11 rounded-full flex items-center justify-center no-underline ${isActive ? 'bg-soft text-ink' : 'text-ink-3 hover:text-ink'}`;
+      `relative w-11 h-11 rounded-full flex items-center justify-center no-underline ${isActive ? 'bg-white/15 text-white' : 'text-side-text hover:text-white'}`;
     return (
-      <header className="sticky top-0 z-[1100] bg-paper border-b border-line">
+      <header className="bk-dark sticky top-0 z-[1100] bg-brand-dark border-b border-brand-dark shadow-lift">
         <div className="flex flex-col gap-2 px-4 pt-2 pb-3">
           <div className="flex items-center gap-1">
-            <Link to="/" className="font-display font-extrabold text-[26px] tracking-[-0.04em] leading-none text-ink no-underline mr-auto" aria-label="Basket home">
+            <Link to="/" className="font-display font-extrabold text-[26px] tracking-[-0.04em] leading-none text-white no-underline mr-auto" aria-label="Basket home">
               basket
             </Link>
             <nav aria-label="Main" className="flex items-center gap-0.5">
@@ -116,9 +116,9 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-[1100] bg-paper border-b border-line">
+    <header className="bk-dark sticky top-0 z-[1100] bg-brand-dark border-b border-brand-dark shadow-lift">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-7 py-3.5">
-        <Link to="/" className="font-display font-extrabold text-[28px] tracking-[-0.04em] leading-none text-ink no-underline" aria-label="Basket home">
+        <Link to="/" className="font-display font-extrabold text-[28px] tracking-[-0.04em] leading-none text-white no-underline" aria-label="Basket home">
           basket
         </Link>
 
@@ -140,7 +140,7 @@ export default function Header() {
 
 function PersonIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B17" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="8.5" r="3.8" />
       <path d="M4.5 20c1.4-3.6 4.2-5.2 7.5-5.2s6.1 1.6 7.5 5.2" />
     </svg>
@@ -195,12 +195,12 @@ function AccountMenu({ user, isVendor, isAdmin, logout }) {
         aria-label="Account menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`w-11 h-11 rounded-full border bg-white flex items-center justify-center cursor-pointer hover:border-ink ${open ? 'border-ink' : 'border-line-2'}`}
+        className={`w-11 h-11 rounded-full border bg-white text-brand-dark flex items-center justify-center cursor-pointer transition-colors hover:bg-brand-soft ${open ? 'border-leaf' : 'border-line-2'}`}
       >
         <PersonIcon />
       </button>
       {open && (
-        <div role="menu" onClick={(e) => e.target.closest('a') && setOpen(false)} className="absolute right-0 top-[calc(100%+8px)] w-64 bg-white border border-line rounded-xl shadow-[0_8px_24px_rgba(28,27,23,.14)] py-2 z-50">
+        <div role="menu" onClick={(e) => e.target.closest('a') && setOpen(false)} className="absolute right-0 top-[calc(100%+8px)] w-64 bg-white text-ink border border-line rounded-xl shadow-lift py-2 z-50 origin-top-right animate-pop">
           <div className="px-4 pt-1.5 pb-3 border-b border-line mb-1">
             <p className="m-0 font-semibold text-[15px] truncate">{[user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Your account'}</p>
             {user?.email && <p className="m-0 text-sm text-muted truncate">{user.email}</p>}

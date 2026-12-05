@@ -24,6 +24,7 @@ import Cart from './pages/Cart.jsx';
 import SearchResults from './pages/SearchResults.jsx';
 import Favourites from './pages/Favourites.jsx';
 import AdminPanel from './pages/AdminPanel.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 
 // Pages that bring their own full-screen layout (vendor dashboard and admin use a dark sidebar instead of the header).
 const STANDALONE_PATHS = ['/dashboard', '/admin'];
@@ -46,6 +47,7 @@ function Layout() {
           <Route path="/admin" element={<AdminPanel />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/account" element={<Account />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/search" element={<SearchResults />} />

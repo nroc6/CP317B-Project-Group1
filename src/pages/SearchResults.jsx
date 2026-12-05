@@ -151,11 +151,11 @@ export default function SearchResults() {
       {show('Products') && results.products.length > 0 && (
         <section className="flex flex-col gap-1">
           <h2 className="h-section m-0 mb-2">Products</h2>
-          <ul className="list-none m-0 p-0 border-t border-ink">
+          <ul className="list-none m-0 p-0 border-t border-brand">
             {results.products.map((p) => (
-              <li key={p.id} className="grid grid-cols-[56px_minmax(0,1fr)_auto_auto] gap-[18px] items-center py-4 border-b border-line">
+              <li key={p.id} className="flex items-center gap-3 sm:gap-[18px] py-4 border-b border-line">
                 <ProductThumb product={p} size={56} radius={10} />
-                <span className="flex flex-col gap-0.5 min-w-0">
+                <span className="flex flex-col gap-0.5 min-w-0 flex-1">
                   <Link to={`/vendors/${p.vendorId}`} className="font-semibold text-base text-ink no-underline hover:underline">{p.name}</Link>
                   <span className="text-sm text-muted">
                     {[p.vendor.name, p.market?.name, p.distance != null ? formatKm(p.distance) : null].filter(Boolean).join(' · ')}
@@ -178,7 +178,7 @@ export default function SearchResults() {
           <h2 className="h-section m-0">Vendors</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
             {results.vendors.map((v) => (
-              <Link key={v.id} to={`/vendors/${v.id}`} className="flex items-center gap-4 p-4 bk-card text-ink no-underline hover:border-ink-3">
+              <Link key={v.id} to={`/vendors/${v.id}`} className="flex items-center gap-4 p-4 bk-card text-ink no-underline">
                 <LetterAvatar name={v.name} colourKey={v.id} category={v.category} />
                 <span className="flex flex-col gap-0.5 min-w-0">
                   <span className="font-semibold text-base">{v.name}</span>
@@ -195,7 +195,7 @@ export default function SearchResults() {
           <h2 className="h-section m-0">Markets</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
             {results.markets.map((m) => (
-              <Link key={m.id} to={`/markets/${m.id}`} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3.5 p-4 bk-card text-ink no-underline hover:border-ink-3">
+              <Link key={m.id} to={`/markets/${m.id}`} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3.5 p-4 bk-card text-ink no-underline">
                 <MarketBadge n={m.n} />
                 <span className="flex flex-col gap-0.5">
                   <span className="font-semibold text-base">{m.name}</span>

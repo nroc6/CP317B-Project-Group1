@@ -92,7 +92,7 @@ export default function Signup() {
                 aria-checked={role === r.id}
                 onClick={() => setRole(r.id)}
                 className={`text-left p-3.5 rounded-[10px] border cursor-pointer ${
-                  role === r.id ? 'border-ink bg-soft shadow-[inset_0_0_0_1px_#1C1B17]' : 'border-line-2 bg-white hover:border-ink-3'
+                  role === r.id ? 'border-brand bg-brand-soft shadow-[inset_0_0_0_1px_var(--color-brand)]' : 'border-line-2 bg-white hover:border-brand'
                 }`}
               >
                 <span className="block font-semibold text-sm">{r.title}</span>

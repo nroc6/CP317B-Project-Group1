@@ -89,7 +89,7 @@ export default function AdminPanel() {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[15px]">
           <thead>
-            <tr className="text-left text-[13px] text-muted border-b border-ink">
+            <tr className="text-left text-[13px] text-muted border-b border-brand">
               <th className="font-medium py-2.5 pr-3">Vendor</th>
               <th className="font-medium py-2.5 px-3">Market</th>
               <th className="font-medium py-2.5 px-3">Submitted</th>

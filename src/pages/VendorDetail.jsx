@@ -13,7 +13,6 @@ import { marketDays } from '../lib/geo.js';
 import {
   BackLink,
   FavouriteButton,
-  LetterTile,
   Page,
   PageLoading,
   PageMessage,
@@ -102,8 +101,7 @@ export default function VendorDetail() {
     <Page className="gap-8 pt-7">
       {market ? <BackLink to={`/markets/${market.id}`}>{market.name}</BackLink> : <BackLink to="/">Back to map</BackLink>}
 
-      <section className="flex flex-wrap items-center gap-7 pb-8 border-b border-ink">
-        <LetterTile name={vendor.name} colourKey={vendor.id} category={vendor.category} size={128} radius={20} fontSize={72} />
+      <section className="flex flex-wrap items-center gap-7 pb-8 border-b border-brand">
         <div className="flex-[1_1_360px] flex flex-col gap-2.5">
           <h1 className="m-0 font-display font-extrabold text-[52px] tracking-[-0.04em] leading-none">{vendor.name}</h1>
           <p className="m-0 text-base text-ink-3">

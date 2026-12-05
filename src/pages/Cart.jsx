@@ -8,19 +8,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useConfirm } from '../context/ConfirmContext.jsx';
-import { apiRequest } from '../lib/supabase.js';
 import { fetchReviewedOrders } from '../data.js';
-import { upcomingPickupDays, shortMarketName } from '../lib/geo.js';
+import { pickupDays, shortMarketName } from '../lib/pickup.js';
+import OrderCard from '../components/OrderCard.jsx';
 import { Page, PageTitle, ProductThumb, money } from '../components/ui.jsx';
 import { SOLD_BY, isEstimate, lineCents, maxQty, qtyText, selling, stepQty } from '../lib/selling.js';
-
-// How each order status reads in the table, with its dot colour.
-const STATUS = {
-  awaiting_pickup: { label: 'Pending', dot: 'bg-pending' },
-  completed: { label: 'Picked up', dot: 'bg-brand' },
-  cancelled: { label: 'Cancelled', dot: 'bg-line-3' },
-  no_show: { label: 'Missed pickup', dot: 'bg-danger' },
-};
 
 // "3 jars", "1.5 lb", "2 pieces (≈ 1 lb)".
 const qtyLabel = (item) => qtyText(item, item.quantity);
@@ -41,66 +33,6 @@ function CartStepper({ item, onChange }) {
   );
 }
 
-// Inline 1–5 star picker + comment for a completed order.
-function ReviewForm({ order, onDone, onCancel }) {
-  const { accessToken } = useAuth();
-  const { addToast } = useToast();
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!comment.trim()) return addToast('Add a short comment with your rating.', 'error');
-    setBusy(true);
-    try {
-      await apiRequest(
-        '/api/reviews',
-        { method: 'POST', body: JSON.stringify({ vendorId: order.vendorId, orderId: order.id, rating, comment: comment.trim() }) },
-        accessToken
-      );
-      addToast(`Thanks! Your review of ${order.vendorName} is up.`);
-      onDone(rating);
-    } catch (err) {
-      addToast(err.message || 'Could not post your review.', 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3 p-4 my-2 rounded-[14px] bg-white border border-line">
-      <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={rating === n}
-            aria-label={`${n} star${n > 1 ? 's' : ''}`}
-            onClick={() => setRating(n)}
-            className={`text-2xl leading-none cursor-pointer ${n <= rating ? 'text-ink' : 'text-line-3'}`}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-      <textarea
-        rows={2}
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        maxLength={1000}
-        placeholder={`How was your pickup from ${order.vendorName}?`}
-        className="bk-input h-auto py-2.5 resize-y"
-      />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="bk-btn-primary">{busy ? 'Posting…' : 'Post review'}</button>
-        <button type="button" onClick={onCancel} className="bk-btn-secondary">Cancel</button>
-      </div>
-    </form>
-  );
-}
-
 // /cart — cart grouped by vendor with a pickup day each, summary, and the user's orders.
 export default function Cart() {
   const { cart, cartTotal, cartIsEstimate, removeFromCart, updateCartQuantity, placePreOrder, orders, user, isAuthenticated, transitionOrderStatus } = useAuth();
@@ -110,15 +42,15 @@ export default function Cart() {
 
   const [pickupByVendor, setPickupByVendor] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [justPlaced, setJustPlaced] = useState(false);
+  const [placedIds, setPlacedIds] = useState([]);
+  const [missingDay, setMissingDay] = useState('');
   const [reviewed, setReviewed] = useState({});
-  const [reviewingId, setReviewingId] = useState(null);
 
   // One group per vendor; the server creates one order per vendor too.
   const groups = useMemo(() => {
     const map = new Map();
     for (const item of cart) {
-      const g = map.get(item.vendorId) || { vendorId: item.vendorId, vendorName: item.vendorName, marketName: item.marketName, marketHours: item.marketHours, items: [] };
+      const g = map.get(item.vendorId) || { vendorId: item.vendorId, vendorName: item.vendorName, marketName: item.marketName, marketHours: item.marketHours, marketAddress: item.marketAddress, stallLocation: item.stallLocation, pickupInstructions: item.pickupInstructions, items: [] };
       g.items.push(item);
       map.set(item.vendorId, g);
     }
@@ -126,7 +58,7 @@ export default function Cart() {
       ...g,
       total: g.items.reduce((s, i) => s + lineCents(i, i.quantity), 0) / 100,
       estimate: g.items.some((i) => isEstimate(i)),
-      options: upcomingPickupDays(g.marketHours, g.marketName),
+      options: pickupDays(g.marketHours, g.marketName).slice(0, 3),
     }));
   }, [cart]);
 
@@ -142,6 +74,17 @@ export default function Cart() {
       .catch(() => {});
   }, [myOrders]);
 
+  // No day is preselected: the shopper has to pick the one they can make.
+  const chosenDay = (g) => g.options.find((d) => d.label === pickupByVendor[g.vendorId]);
+
+  const placed = cart.length === 0 ? orders.filter((o) => placedIds.includes(o.id)) : [];
+  const history = myOrders.filter((o) => !placed.some((p) => p.id === o.id));
+  const upcoming = history.filter((o) => o.status === 'awaiting_pickup');
+  const past = history.filter((o) => o.status !== 'awaiting_pickup');
+  const orderCard = (o) => (
+    <OrderCard key={o.id} order={o} rating={reviewed[o.id]} onCancel={() => handleCancel(o)} onReviewed={(r) => setReviewed((prev) => ({ ...prev, [o.id]: r }))} />
+  );
+
   const handlePlace = async () => {
     if (cart.length === 0 || submitting) return;
     if (!isAuthenticated) {
@@ -149,13 +92,19 @@ export default function Cart() {
       navigate('/login', { state: { from: { pathname: '/cart' } } });
       return;
     }
-    const pickupWindows = Object.fromEntries(groups.map((g) => [g.vendorId, pickupByVendor[g.vendorId] || g.options[0]]));
+    const unchosen = groups.find((g) => !chosenDay(g));
+    if (unchosen) {
+      setMissingDay(unchosen.vendorId);
+      document.getElementById(`pickup-${unchosen.vendorId}`)?.focus();
+      return;
+    }
+    const pickupWindows = Object.fromEntries(groups.map((g) => [g.vendorId, chosenDay(g).label]));
     setSubmitting(true);
     try {
-      const created = await placePreOrder({ pickupWindow: groups[0]?.options[0], pickupWindows });
+      const created = await placePreOrder({ pickupWindow: pickupWindows[groups[0].vendorId], pickupWindows });
       if (created?.length) {
-        setJustPlaced(true);
-        addToast(`Pre-order sent to ${created.length} vendor${created.length === 1 ? '' : 's'}. Pay each one at pickup.`);
+        setPlacedIds(created.map((o) => o.id));
+        window.scrollTo(0, 0);
       }
     } catch (err) {
       addToast(err.message || 'Could not place your pre-order.', 'error');
@@ -166,7 +115,7 @@ export default function Cart() {
 
   const handleCancel = async (order) => {
     const ok = await confirm({
-      title: `Cancel order ${order.id}?`,
+      title: `Cancel your ${order.pickupWindow?.split(' — ')[1] || ''} order from ${order.vendorName}?`,
       body: `${order.vendorName || 'The vendor'} won't pack it. This can't be undone, but you can order again.`,
       confirmLabel: 'Cancel order',
       cancelLabel: 'Keep order',
@@ -183,154 +132,121 @@ export default function Cart() {
 
   return (
     <Page className="gap-14">
-      <div className="flex flex-wrap gap-10 items-start">
-        <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-6">
-          <PageTitle title="Your cart" subtitle="Each vendor packs your order separately. You collect it at their stall." />
-
-          {groups.map((g) => (
-            <article key={g.vendorId} className="border-t border-ink pt-[18px] flex flex-col gap-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">
-                  <Link to={`/vendors/${g.vendorId}`} className="text-ink no-underline hover:underline">{g.vendorName}</Link>
-                </h2>
-                <label className="flex items-center gap-2.5 text-sm text-muted">
-                  Pick up at
-                  <select
-                    value={pickupByVendor[g.vendorId] || g.options[0]}
-                    onChange={(e) => setPickupByVendor((p) => ({ ...p, [g.vendorId]: e.target.value }))}
-                    className="bk-select"
-                  >
-                    {g.options.map((o) => <option key={o}>{o}</option>)}
-                  </select>
-                </label>
-              </div>
-              <ul className="list-none m-0 p-0">
-                {g.items.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 border-b border-line">
-                    <span className="flex items-center gap-4 flex-[1_1_200px] min-w-0">
-                      <ProductThumb product={i} size={48} radius={10} />
-                      <span className="flex flex-col min-w-0">
-                        <span className="font-semibold truncate">{i.name}</span>
-                        <span className="text-sm text-muted">{qtyLabel(i)}</span>
-                      </span>
-                    </span>
-                    <CartStepper item={i} onChange={(q) => updateCartQuantity(i.id, q)} />
-                    <span className="font-semibold tabular min-w-[84px] text-right">{isEstimate(i) && '≈ '}{money(lineCents(i, i.quantity) / 100)}</span>
-                    <button type="button" onClick={() => removeFromCart(i.id)} className="h-11 px-2 text-sm text-muted underline cursor-pointer hover:text-ink">
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
-
-          {groups.length === 0 && (
-            <p className="m-0 py-10 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
-              {justPlaced ? 'Your pre-order is in. It appears in your orders below.' : 'Your cart is empty. '}
-              {!justPlaced && <Link to="/" className="text-brand font-semibold">Browse markets</Link>}
-            </p>
-          )}
+      {placed.length > 0 ? (
+        <section aria-live="polite" className="flex flex-col gap-5">
+          <PageTitle
+            title="Pre-order sent"
+            subtitle={placed.every((o) => o.total != null) ? `Bring ${placed.some((o) => o.isEstimate) ? 'about ' : ''}${money(placed.reduce((s, o) => s + o.total, 0))} in total and pay each vendor at pickup.` : 'Pay each vendor at pickup.'}
+          />
+          {placed.map(orderCard)}
+          <Link to="/" className="bk-btn-secondary self-start no-underline">Back to markets</Link>
         </section>
+      ) : (
+        <div className="flex flex-wrap gap-10 items-start">
+          <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-6">
+            <PageTitle title="Your cart" subtitle="Each vendor packs your order separately. You collect it at their stall." />
 
-        <aside className="flex-[1_1_320px] box-border p-6 rounded-2xl bg-white border border-line flex flex-col gap-4">
-          <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">Summary</h2>
-          <dl className="m-0 flex flex-col gap-2 text-[15px]">
             {groups.map((g) => (
-              <div key={g.vendorId} className="flex justify-between gap-4">
-                <dt className="text-muted">{g.vendorName}</dt>
-                <dd className="m-0 tabular">{g.estimate && '≈ '}{money(g.total)}</dd>
-              </div>
+              <article key={g.vendorId} className="border-t border-brand pt-[18px] flex flex-col gap-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">
+                    <Link to={`/vendors/${g.vendorId}`} className="text-ink no-underline hover:underline">{g.vendorName}</Link>
+                  </h2>
+                  {g.options.length > 0 && (
+                    <label className="flex items-center gap-2.5 text-sm text-muted">
+                      Pickup day
+                      <select
+                        id={`pickup-${g.vendorId}`}
+                        value={chosenDay(g)?.label || ''}
+                        onChange={(e) => {
+                          setPickupByVendor((p) => ({ ...p, [g.vendorId]: e.target.value }));
+                          setMissingDay('');
+                        }}
+                        aria-invalid={missingDay === g.vendorId}
+                        className={`bk-select ${missingDay === g.vendorId ? 'border-danger' : ''}`}
+                      >
+                        <option value="" disabled>Choose a day</option>
+                        {g.options.map((d) => <option key={d.label} value={d.label}>{d.label}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1 text-sm">
+                  {missingDay === g.vendorId && <p role="alert" className="m-0 text-danger font-semibold">Choose a pickup day for {g.vendorName}.</p>}
+                  {g.options.length === 0 && <p className="m-0 text-danger">No market days listed in the next three weeks. Remove these items to order the rest.</p>}
+                  {chosenDay(g) && <p className="m-0 font-semibold tabular">Open {chosenDay(g).hours}</p>}
+                  <p className="m-0 text-muted">{[shortMarketName(g.marketName), g.marketAddress, g.stallLocation].filter(Boolean).join(' · ')}</p>
+                  {g.pickupInstructions && <p className="m-0 text-muted">{g.pickupInstructions}</p>}
+                </div>
+                <ul className="list-none m-0 p-0">
+                  {g.items.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 border-b border-line">
+                      <span className="flex items-center gap-4 flex-[1_1_200px] min-w-0">
+                        <ProductThumb product={i} size={48} radius={10} />
+                        <span className="flex flex-col min-w-0">
+                          <span className="font-semibold truncate">{i.name}</span>
+                          <span className="text-sm text-muted">{qtyLabel(i)}</span>
+                        </span>
+                      </span>
+                      <CartStepper item={i} onChange={(q) => updateCartQuantity(i.id, q)} />
+                      <span className="font-semibold tabular min-w-[84px] text-right">{isEstimate(i) && '≈ '}{money(lineCents(i, i.quantity) / 100)}</span>
+                      <button type="button" onClick={() => removeFromCart(i.id)} className="h-11 px-2 text-sm text-muted underline cursor-pointer hover:text-ink">
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </article>
             ))}
-            <div className="flex justify-between items-baseline pt-3.5 mt-1.5 border-t border-line">
-              <dt className="font-semibold">Total</dt>
-              <dd className="m-0 font-display font-extrabold text-[32px] tracking-[-0.03em] tabular">{cartIsEstimate && '≈ '}{money(cartTotal)}</dd>
-            </div>
-          </dl>
-          {cartIsEstimate && (
-            <p className="m-0 text-[13px] text-muted">Weighed items are priced at the stall, so the final total may change a little.</p>
-          )}
-          <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">Pay each vendor at pickup. No card needed now.</p>
-          <button
-            type="button"
-            onClick={handlePlace}
-            disabled={cart.length === 0 || submitting}
-            className={`${justPlaced && cart.length === 0 ? 'bk-btn-done' : 'bk-btn-primary'} h-[52px] rounded-xl text-base`}
-          >
-            {submitting ? 'Sending…' : justPlaced && cart.length === 0 ? 'Pre-order sent ✓' : 'Place pre-order'}
-          </button>
-          {!isAuthenticated && <p className="m-0 text-[13px] text-muted">You'll be asked to sign in first.</p>}
-        </aside>
-      </div>
+
+            {groups.length === 0 && (
+              <p className="m-0 py-10 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+                Your cart is empty. <Link to="/" className="text-brand font-semibold">Browse markets</Link>
+              </p>
+            )}
+          </section>
+
+          <aside className="flex-[1_1_320px] box-border p-6 rounded-2xl bg-white border border-line flex flex-col gap-4">
+            <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">Summary</h2>
+            <dl className="m-0 flex flex-col gap-2 text-[15px]">
+              {groups.map((g) => (
+                <div key={g.vendorId} className="flex justify-between gap-4">
+                  <dt className="text-muted">{g.vendorName}</dt>
+                  <dd className="m-0 tabular">{g.estimate && '≈ '}{money(g.total)}</dd>
+                </div>
+              ))}
+              <div className="flex justify-between items-baseline pt-3.5 mt-1.5 border-t border-line">
+                <dt className="font-semibold">Total</dt>
+                <dd className="m-0 font-display font-extrabold text-[32px] tracking-[-0.03em] tabular">{cartIsEstimate && '≈ '}{money(cartTotal)}</dd>
+              </div>
+            </dl>
+            {cartIsEstimate && (
+              <p className="m-0 text-[13px] text-muted">Weighed items are priced at the stall, so the final total may change a little.</p>
+            )}
+            <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">Pay each vendor at pickup. No card needed now.</p>
+            <button
+              type="button"
+              onClick={handlePlace}
+              disabled={cart.length === 0 || submitting}
+              className="bk-btn-primary h-[52px] rounded-xl text-base"
+            >
+              {submitting ? 'Sending…' : 'Place pre-order'}
+            </button>
+            {!isAuthenticated && <p className="m-0 text-[13px] text-muted">You'll be asked to sign in first.</p>}
+          </aside>
+        </div>
+      )}
 
       {isAuthenticated && (
         <section className="flex flex-col gap-4">
-          <h2 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em]">Past and upcoming orders</h2>
-          {myOrders.length === 0 ? (
-            <p className="m-0 text-muted">No orders yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-[15px]">
-                <thead>
-                  <tr className="text-left text-[13px] text-muted border-b border-ink">
-                    <th className="font-medium py-2.5 pr-3">Order</th>
-                    <th className="font-medium py-2.5 px-3">Vendor</th>
-                    <th className="font-medium py-2.5 px-3">Pickup</th>
-                    <th className="font-medium py-2.5 px-3">Status</th>
-                    <th className="py-2.5"><span className="sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {myOrders.map((o) => {
-                    const st = STATUS[o.status] || STATUS.awaiting_pickup;
-                    const rating = reviewed[o.id];
-                    const pickup = o.pickupWindow?.includes(' — ') ? o.pickupWindow.replace(' — ', ' · ') : `${shortMarketName(o.marketName)} · ${o.pickupWindow}`;
-                    return (
-                      <React.Fragment key={o.id}>
-                        <tr className="border-b border-line">
-                          <td className="py-3.5 pr-3 tabular text-muted">{o.id}</td>
-                          <td className="py-3.5 px-3 font-semibold">{o.vendorName}</td>
-                          <td className="py-3.5 px-3">{pickup}</td>
-                          <td className="py-3.5 px-3">
-                            <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-                              <span aria-hidden="true" className={`w-2 h-2 rounded-full ${st.dot}`} />
-                              {st.label}
-                            </span>
-                          </td>
-                          <td className="py-2 text-right whitespace-nowrap">
-                            {o.status === 'completed' && rating == null && reviewingId !== o.id && (
-                              <button type="button" onClick={() => setReviewingId(o.id)} className="bk-btn h-10 px-3.5 bg-white text-brand border border-brand hover:bg-brand-soft">
-                                Leave a review
-                              </button>
-                            )}
-                            {o.status === 'completed' && rating != null && <span className="text-sm text-muted">You rated ★ {rating}</span>}
-                            {o.status === 'awaiting_pickup' && (
-                              <button type="button" onClick={() => handleCancel(o)} className="h-10 px-2 text-sm text-muted underline cursor-pointer hover:text-ink">
-                                Cancel
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                        {reviewingId === o.id && (
-                          <tr>
-                            <td colSpan={5}>
-                              <ReviewForm
-                                order={o}
-                                onCancel={() => setReviewingId(null)}
-                                onDone={(r) => {
-                                  setReviewed((prev) => ({ ...prev, [o.id]: r }));
-                                  setReviewingId(null);
-                                }}
-                              />
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <h2 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em]">Your orders</h2>
+          {history.length === 0 && <p className="m-0 text-muted">{placed.length ? 'No other orders.' : 'No orders yet.'}</p>}
+          {upcoming.map(orderCard)}
+          {past.length > 0 && (
+            <details>
+              <summary className="py-3 font-semibold cursor-pointer">Past orders ({past.length})</summary>
+              <div className="flex flex-col gap-4 pt-2">{past.map(orderCard)}</div>
+            </details>
           )}
         </section>
       )}

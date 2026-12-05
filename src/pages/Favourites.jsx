@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from '../lib/supabase.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useFavouriteToggle } from '../hooks/useFavouriteToggle.js';
 import { distanceKm, formatKm, marketDays, useUserLocation } from '../lib/geo.js';
-import { HeartIcon, LetterTile, Page, PageTitle, ProductTile, priceText, ratingText } from '../components/ui.jsx';
+import { HeartIcon, Page, PageTitle, ProductThumb, priceText, ratingText } from '../components/ui.jsx';
 
 const TABS = ['Vendors', 'Markets', 'Items'];
 
@@ -50,7 +50,7 @@ export default function Favourites() {
         .filter((v) => ids.has(v.id))
         .map((v) => ({
           id: v.id, type: 'vendor', target: v, href: `/vendors/${v.id}`, name: v.name,
-          line1: v.marketName, line2: `${ratingText(v)} · Pre-order`, category: v.category,
+          line1: v.marketName, line2: `${ratingText(v)} · Pre-order`,
         })),
       Markets: catalog.markets
         .filter((m) => ids.has(m.id))
@@ -59,7 +59,7 @@ export default function Favourites() {
           return {
             id: m.id, type: 'market', target: m, href: `/markets/${m.id}`, name: m.name,
             line1: [d != null ? formatKm(d) : m.city, marketDays(m)].filter(Boolean).join(' · '),
-            line2: m.season, colourKey: 'market', letter: m.name.charAt(0),
+            line2: m.season,
           };
         }),
       Items: catalog.products
@@ -97,13 +97,9 @@ export default function Favourites() {
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))] gap-5">
         {items.map((v) => (
-          <article key={v.id} className="grid grid-cols-[88px_minmax(0,1fr)_auto] gap-4 items-start p-4 bk-card">
-            {v.product ? (
-              <ProductTile id={v.id} size={88} />
-            ) : (
-              <LetterTile name={v.name} colourKey={v.colourKey || v.id} category={v.category} size={88} fontSize={44} />
-            )}
-            <span className="flex flex-col gap-0.5 min-w-0">
+          <article key={v.id} className="flex gap-4 items-start p-4 bk-card">
+            {v.product && <ProductThumb product={v.target} size={88} />}
+            <span className="flex flex-col gap-0.5 min-w-0 flex-1">
               <Link to={v.href} className="font-semibold text-[17px] text-ink no-underline hover:underline">{v.name}</Link>
               <span className="text-sm text-muted">{v.line1}</span>
               <span className="text-sm">{v.line2}</span>

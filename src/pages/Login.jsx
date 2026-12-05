@@ -83,6 +83,7 @@ export default function Login() {
             Password
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className="bk-input font-normal" required />
           </label>
+          <Link to="/reset-password" className="self-start -mt-2 py-1 text-sm text-brand font-semibold">Forgot your password?</Link>
           {error && <p className="m-0 text-sm text-danger" role="alert">{error}</p>}
           <button type="submit" disabled={isLoading} className="bk-btn-primary h-12 text-[15px]">
             {isLoading ? 'Signing in…' : 'Sign in'}

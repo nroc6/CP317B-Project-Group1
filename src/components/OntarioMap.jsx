@@ -15,9 +15,9 @@ const DEFAULT_ZOOM = 10;
 // biggest and outlined in ink when selected. The 40px box keeps the tap target large.
 function pinIcon(state) {
   const dot = state === 'selected' ? 26 : state === 'hover' ? 22 : 18;
-  const fill = state === 'selected' ? '#2F5D3A' : '#1C1B17';
+  const fill = state === 'selected' ? '#17432A' : '#2C6B3F';
   const ring = state === 'selected'
-    ? 'box-shadow:0 0 0 2px #1C1B17,0 3px 8px rgba(28,27,23,.4);'
+    ? 'box-shadow:0 0 0 3px #B7DD9B,0 4px 10px rgba(23,67,42,.45);'
     : 'box-shadow:0 2px 6px rgba(28,27,23,.35);';
   return L.divIcon({
     className: 'bk-pin',
@@ -211,7 +211,7 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
           onClick={() => mapRef.current?.setView([userLocation.lat, userLocation.lng], 12)}
           className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-[10px] border border-line-2`}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C1B17" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17432A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="6" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
           </svg>

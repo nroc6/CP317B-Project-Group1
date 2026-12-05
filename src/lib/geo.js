@@ -89,30 +89,3 @@ export function marketHourPills(market) {
     label: `${abbr(r.day)} ${String(r.hours).replace(/:00/g, '').replace(/\s*(AM|PM)/g, (m) => ' ' + m.trim().toLowerCase())}`,
   }));
 }
-
-const WEEKDAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-
-// "St. Jacobs Farmers' Market" -> "St. Jacobs"
-export const shortMarketName = (name) => String(name || '').replace(/\s+Farmers'?\s+Market$/i, '').trim();
-
-// Next few market days (starting tomorrow) from an hours table, as labels like "St. Jacobs — Sat, Nov 28".
-export function upcomingPickupDays(hoursTable, marketName, count = 3, from = new Date()) {
-  const openDays = (hoursTable || [])
-    .filter((r) => r && r.hours && !/closed/i.test(r.hours))
-    .map((r) => WEEKDAY_INDEX[String(r.day).slice(0, 3).toLowerCase()])
-    .filter((d) => d !== undefined);
-  const label = shortMarketName(marketName);
-  if (openDays.length === 0) return [`${label} — next market day`];
-
-  const out = [];
-  const day = new Date(from);
-  day.setHours(0, 0, 0, 0);
-  day.setDate(day.getDate() + 1);
-  for (let i = 0; i < 21 && out.length < count; i++) {
-    if (openDays.includes(day.getDay())) {
-      out.push(`${label} — ${day.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}`);
-    }
-    day.setDate(day.getDate() + 1);
-  }
-  return out;
-}

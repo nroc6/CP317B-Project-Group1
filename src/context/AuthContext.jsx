@@ -258,6 +258,15 @@ export function AuthProvider({ children }) {
     if (error) throw new Error(error.message);
   }, []);
 
+  // Emails a link that opens /reset-password signed in, where the new password is set.
+  const requestPasswordReset = useCallback(async (email) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw new Error(error.message);
+  }, []);
+
   // Deletes the account on the server, then signs out and empties the cart.
   const deleteAccount = useCallback(async () => {
     if (!accessToken) {
@@ -317,7 +326,9 @@ export function AuthProvider({ children }) {
           marketId: market.id,
           marketName: market.name,
           marketHours: market.hoursTable || [],
-          stallLocation: vendor.stallLocation || 'Main Pavilion',
+          marketAddress: market.address || '',
+          stallLocation: vendor.stallLocation || '',
+          pickupInstructions: vendor.pickupInstructions || '',
         },
       ];
     });
@@ -449,6 +460,7 @@ export function AuthProvider({ children }) {
         deleteAccount,
         updateProfile,
         changePassword,
+        requestPasswordReset,
         addToCart,
         updateCartQuantity,
         removeFromCart,

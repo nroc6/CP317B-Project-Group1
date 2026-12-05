@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useFavouriteToggle } from '../hooks/useFavouriteToggle.js';
 import { distanceKm, formatKm, useUserLocation } from '../lib/geo.js';
 import OntarioMap from '../components/OntarioMap.jsx';
-import { BackLink, FavouriteButton, tileColours, Page, PageLoading, PageMessage, SearchIcon, ratingText } from '../components/ui.jsx';
+import { BackLink, FavouriteButton, Page, PageLoading, PageMessage, SearchIcon, ratingText } from '../components/ui.jsx';
 
 // "7:00 AM – 3:30 PM" -> "7:00 – 3:30"
 const shortHours = (h) => String(h || '').replace(/\s*(AM|PM)/gi, '').replace(/\s*[–-]\s*/, ' – ');
@@ -90,7 +90,7 @@ export default function MarketDetail() {
             {market.address && <p className="m-0 text-base text-ink-3">{market.address}</p>}
           </div>
 
-          <dl className="m-0 grid border-t border-ink border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
+          <dl className="m-0 grid border-t border-brand border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
             {hours.map((r, i) => (
               <div key={r.day} className={`py-3.5 flex flex-col gap-0.5 ${i === 0 ? 'pr-4' : 'px-4 border-l border-line'}`}>
                 <dt className="text-[13px] text-muted">{r.day}</dt>
@@ -146,26 +146,30 @@ export default function MarketDetail() {
           </div>
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5">
+        <ul className="list-none m-0 p-0 border-t border-brand">
           {visibleVendors.map((v) => {
             const matched = q ? (v.products || []).filter((p) => p.name.toLowerCase().includes(q)).map((p) => p.name) : [];
+            const onSale = (v.products || []).filter((p) => p.isAvailable).map((p) => p.name);
             return (
-              <Link key={v.id} to={`/vendors/${v.id}`} className="flex flex-col bk-card overflow-hidden text-ink no-underline hover:border-ink-3">
-                <span aria-hidden="true" className="h-[148px] flex items-end px-[18px] py-3.5 box-border font-display font-extrabold text-[64px] leading-[0.8] tracking-[-0.04em]" style={{ background: tileColours(v.id, v.category)[0], color: tileColours(v.id, v.category)[1] }}>
-                  {v.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="flex flex-col gap-1 px-[18px] pt-4 pb-[18px]">
-                  <span className="font-semibold text-[17px]">{v.name}</span>
-                  <span className="text-sm text-muted">{matched.length ? `Sells ${matched.join(', ')}` : v.shortDescription || v.category}</span>
-                  <span className="flex items-center justify-between mt-2 text-sm">
-                    <span className="tabular">{ratingText(v)}</span>
-                    <span className="font-semibold text-brand">Pre-order</span>
+              <li key={v.id} className="border-b border-line">
+                <Link to={`/vendors/${v.id}`} className="flex flex-wrap items-start gap-x-8 gap-y-2 py-5 text-ink no-underline transition-colors hover:bg-soft">
+                  <span className="flex flex-col gap-1 flex-[1_1_260px] min-w-0">
+                    <span className="font-display font-bold text-[22px] tracking-[-0.02em] leading-tight">{v.name}</span>
+                    <span className="text-sm text-muted">{v.shortDescription || v.category}</span>
                   </span>
-                </span>
-              </Link>
+                  <span className="flex flex-col gap-1 flex-[1_1_320px] min-w-0">
+                    <span className="text-[17px] leading-snug">
+                      {matched.length ? `Sells ${matched.join(', ')}` : onSale.slice(0, 4).join(', ') || 'Nothing listed this week'}
+                      {!matched.length && onSale.length > 4 && <span className="text-muted"> and {onSale.length - 4} more</span>}
+                    </span>
+                    <span className="text-sm text-muted tabular">{ratingText(v)}</span>
+                  </span>
+                  <span className="self-center text-sm font-semibold text-brand">See stall</span>
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
         {visibleVendors.length === 0 && (
           <p className="m-0 py-8 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
             {vendors.length === 0 ? 'No vendors at this market yet.' : 'No vendors match your search.'}

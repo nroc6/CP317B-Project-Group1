@@ -135,8 +135,8 @@ export default function Home() {
   );
 
   return (
-    <div className="flex flex-wrap min-h-[calc(100vh-77px)]">
-      <aside ref={listRef} className="flex-[1_1_360px] max-w-[420px] box-border px-7 pt-7 pb-6 border-r border-line flex flex-col gap-5 bg-paper">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100vh-77px)] lg:min-h-[560px]">
+      <aside ref={listRef} className="w-full lg:w-[400px] lg:shrink-0 lg:overflow-y-auto box-border px-7 pt-7 pb-6 lg:border-r border-line flex flex-col gap-5 bg-paper animate-enter">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em] leading-[1.1]">
             {hasLocation ? 'Markets near you' : 'Ontario markets'}
@@ -171,7 +171,7 @@ export default function Home() {
                   onFocus={() => setHoveredId(m.id)}
                   onBlur={() => setHoveredId(null)}
                   aria-current={on}
-                  className={`w-full grid grid-cols-[minmax(0,1fr)_auto] gap-3.5 items-start px-3 py-4 text-left cursor-pointer ${on ? 'bg-soft rounded-[10px]' : 'bg-transparent hover:bg-soft/60'}`}
+                  className={`w-full grid grid-cols-[minmax(0,1fr)_auto] gap-3.5 items-start px-3 py-4 text-left cursor-pointer rounded-[10px] transition-colors ${on ? 'bg-brand-soft' : 'bg-transparent hover:bg-soft'}`}
                 >
                   <span className="flex flex-col gap-0.5 min-w-0">
                     <span className="font-semibold text-base">{m.name}</span>
@@ -191,7 +191,7 @@ export default function Home() {
         )}
       </aside>
 
-      <section ref={mapSectionRef} aria-label="Map" className="flex-[999_1_560px] min-w-0 min-h-[560px] relative">
+      <section ref={mapSectionRef} aria-label="Map" className="h-[560px] lg:h-auto lg:flex-1 min-w-0 relative">
         <OntarioMap
           markets={visible}
           selectedMarketId={selectedId}

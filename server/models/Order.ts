@@ -6,6 +6,7 @@
 import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
 import { type Actor, DomainError, cleanString, toDateOnly } from './types.ts';
 import { NEW_ORDER_ITEM_COLUMNS, isMissingColumnError, withoutColumns } from './schema.ts';
+import { pickupDays } from '../../src/lib/pickup.js';
 import { MAX_PER_LINE, SOLD_BY, isValidQty, lineCents, qtyText, round3, selling } from '../../src/lib/selling.js';
 
 export type OrderStatus = 'awaiting_pickup' | 'completed' | 'cancelled' | 'no_show';
@@ -36,18 +37,20 @@ interface OrderItemSnapshot {
 interface VendorOrderGroup {
   vendorId: string;
   marketId: string;
+  vendorName: string;
+  market: { name: string; hours_table: object[] };
+  pickupWindow: string;
   totalCents: number;
   items: OrderItemSnapshot[];
 }
 
-const DEFAULT_PICKUP_WINDOW = 'Saturday 9:00 AM – 10:30 AM';
 const PAYMENT_METHOD = 'Pay in person at pickup (Cash, Debit, or e-Transfer)';
 
 // Columns + joins needed to serialize a full order for the client.
 const ORDER_SELECT = `
   *,
-  vendors ( name ),
-  markets ( name ),
+  vendors ( name, stall_location, pickup_instructions ),
+  markets ( name, address, hours_table ),
   order_items ( * )
 `;
 
@@ -93,6 +96,10 @@ export function serializeOrder(row: Record<string, unknown>) {
     marketId: row.market_id as string,
     marketName: (market?.name as string) || (row.market_id as string),
     pickupWindow: row.pickup_window as string,
+    stallLocation: (vendor?.stall_location as string) || '',
+    pickupInstructions: (vendor?.pickup_instructions as string) || '',
+    marketAddress: (market?.address as string) || '',
+    marketHours: Array.isArray(market?.hours_table) ? market.hours_table : [],
     customerNote: (row.customer_note as string) || '',
     total: Number(row.total_cents) / 100,
     totalCents: Number(row.total_cents),
@@ -212,7 +219,7 @@ export const OrderModel = {
       throw new DomainError('Your pre-order basket is empty.', 400);
     }
 
-    const pickupWindow = cleanString(input.pickupWindow).slice(0, 120) || DEFAULT_PICKUP_WINDOW;
+    const pickupWindow = cleanString(input.pickupWindow);
     const customerNote = cleanString(input.customerNote).slice(0, 500);
     const requested = normalizeBasket(input.items);
 
@@ -221,7 +228,7 @@ export const OrderModel = {
     // Fetch authoritative prices, availability, stock and vendor/market links (never trust client prices).
     const { data: productRows, error: prodErr } = await db
       .from('products')
-      .select('*, vendors ( id, name, market_id, is_approved )')
+      .select('*, vendors ( id, name, market_id, is_approved, markets ( name, hours_table ) )')
       .in('id', Array.from(requested.keys()));
 
     if (prodErr) {
@@ -275,7 +282,15 @@ export const OrderModel = {
       const vendorId = prod.vendor_id as string;
       let group = groups.get(vendorId);
       if (!group) {
-        group = { vendorId, marketId: vendor.market_id as string, totalCents: 0, items: [] };
+        group = {
+          vendorId,
+          marketId: vendor.market_id as string,
+          vendorName: vendor.name as string,
+          market: vendor.markets as VendorOrderGroup['market'],
+          pickupWindow: '',
+          totalCents: 0,
+          items: [],
+        };
         groups.set(vendorId, group);
       }
 
@@ -290,6 +305,16 @@ export const OrderModel = {
         sold_by_snapshot: rules.soldBy,
         line_cents_snapshot: cents,
       });
+    }
+
+    // Each order needs a real, upcoming market day, checked before any stock is taken.
+    for (const group of groups.values()) {
+      const chosen = cleanString(input.pickupWindows?.[group.vendorId]) || pickupWindow;
+      const open = pickupDays(group.market?.hours_table, group.market?.name);
+      if (!open.some((d: { label: string }) => d.label === chosen)) {
+        throw new DomainError(`Choose an upcoming market day for ${group.vendorName}.`, 400);
+      }
+      group.pickupWindow = chosen;
     }
 
     const customerName = `${actor.firstName} ${actor.lastName}`.trim() || actor.email;
@@ -328,11 +353,6 @@ export const OrderModel = {
       for (const group of groups.values()) {
         const orderId = `ORD-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
-        const vendorWindow =
-          input.pickupWindows && typeof input.pickupWindows === 'object'
-            ? cleanString(input.pickupWindows[group.vendorId]).slice(0, 120)
-            : '';
-
         const { error: orderErr } = await db.from('orders').insert({
           id: orderId,
           customer_id: actor.id,
@@ -340,7 +360,7 @@ export const OrderModel = {
           customer_name: customerName,
           vendor_id: group.vendorId,
           market_id: group.marketId,
-          pickup_window: vendorWindow || pickupWindow,
+          pickup_window: group.pickupWindow,
           customer_note: customerNote,
           total_cents: group.totalCents,
           status: 'awaiting_pickup',

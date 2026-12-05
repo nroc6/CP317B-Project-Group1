@@ -9,7 +9,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { priceLabel } from '../lib/selling.js';
 
-// Warm tile colours [background, letter] used for vendor/product tiles instead of photos.
+// Warm tile colours [background, letter] used for the small vendor and market initials.
 const TILE_COLOURS = [
   ['#F1DFA6', '#6B4E0E'],
   ['#D5E3C8', '#2F5D3A'],
@@ -44,7 +44,7 @@ export function tileColours(key, category) {
   return TILE_COLOURS[idx];
 }
 
-// Square tile with a big first letter, bottom-left (vendor cards, favourites).
+// Square initial (vendor dashboard sidebar).
 export function LetterTile({ name, colourKey, category, size = 88, radius = 12, fontSize, className = '', letter }) {
   const [bg, fg] = tileColours(colourKey || name, category);
   const text = letter ?? String(name || '?').trim().charAt(0).toUpperCase();
@@ -81,27 +81,18 @@ export function LetterAvatar({ name, colourKey, category, size = 52 }) {
   );
 }
 
-// Product photo when the vendor uploaded one, otherwise the plain colour square.
+// Product photo when the vendor uploaded one; nothing otherwise (no stand-in art).
 export function ProductThumb({ product, size = 72, radius = 12 }) {
-  if (product?.imageUrl) {
-    return (
-      <img
-        src={product.imageUrl}
-        alt=""
-        loading="lazy"
-        className="shrink-0 block object-cover bg-soft"
-        style={{ width: size, height: size, borderRadius: radius }}
-      />
-    );
-  }
-  // Cart lines carry the product's id as productId (their own id is the cart line's), so the colour matches.
-  return <ProductTile id={product?.productId || product?.id} size={size} radius={radius} />;
-}
-
-// Plain colour square for a product (no photo).
-export function ProductTile({ id, size = 72, radius = 12 }) {
-  const [bg] = tileColours(id);
-  return <span aria-hidden="true" className="shrink-0 block" style={{ width: size, height: size, borderRadius: radius, background: bg }} />;
+  if (!product?.imageUrl) return null;
+  return (
+    <img
+      src={product.imageUrl}
+      alt=""
+      loading="lazy"
+      className="shrink-0 block object-cover bg-soft"
+      style={{ width: size, height: size, borderRadius: radius }}
+    />
+  );
 }
 
 // Numbered circle used for markets in lists and on maps.
@@ -109,7 +100,7 @@ export function MarketBadge({ n, active = false, size = 28 }) {
   return (
     <span
       className={`rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${
-        active ? 'bg-brand text-white' : 'bg-white text-ink shadow-[inset_0_0_0_1.5px_#1C1B17]'
+        active ? 'bg-brand text-white' : 'bg-brand-soft text-brand-dark shadow-[inset_0_0_0_1.5px_var(--color-brand)]'
       }`}
       style={{ width: size, height: size }}
     >
@@ -143,7 +134,7 @@ export function FavouriteButton({ active, onClick }) {
       onClick={onClick}
       aria-pressed={active}
       className={`bk-btn px-[18px] ${
-        active ? 'bg-brand text-white border border-brand' : 'bg-white text-ink border-[1.5px] border-ink hover:bg-soft'
+        active ? 'bg-brand text-white border border-brand' : 'bg-white text-brand-dark border-[1.5px] border-brand hover:bg-brand-soft'
       }`}
     >
       <HeartIcon filled={active} />
@@ -190,7 +181,7 @@ export const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 // Standard page column.
 export function Page({ children, className = '', width = 'max-w-[1200px]' }) {
-  return <main className={`${width} mx-auto w-full box-border px-7 pt-9 pb-16 flex flex-col ${className}`}>{children}</main>;
+  return <main className={`${width} mx-auto w-full box-border px-7 pt-9 pb-16 flex flex-col animate-enter ${className}`}>{children}</main>;
 }
 
 // Page title + optional subtitle.

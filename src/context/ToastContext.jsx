@@ -48,7 +48,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-[14px] shadow-[0_1px_2px_rgba(28,27,23,0.08),0_12px_32px_rgba(28,27,23,0.14)] border text-sm text-ink transition-all animate-in slide-in-from-bottom-3 duration-200 ${box}`}
+              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-[14px] shadow-[0_1px_2px_rgba(28,27,23,0.08),0_12px_32px_rgba(28,27,23,0.14)] border text-sm text-ink animate-enter ${box}`}
             >
               <Icon className={`w-5 h-5 ${iconColor} shrink-0 mt-0.5`} />
               <div className="flex-1 font-medium">{toast.message}</div>

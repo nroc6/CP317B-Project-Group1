@@ -22,8 +22,12 @@ export default function ProductRow({ product: p, qty, room, onStep, onAdd, added
     <li className="@container border-b border-line list-none">
       <div className="flex flex-wrap items-center gap-x-[18px] gap-y-3 py-[18px]">
         <span className="flex items-center gap-4 flex-[1_1_240px] min-w-0">
-          <span className="@md:hidden"><ProductThumb product={p} size={56} radius={10} /></span>
-          <span className="hidden @md:block"><ProductThumb product={p} size={72} /></span>
+          {p.imageUrl && (
+            <>
+              <span className="@md:hidden"><ProductThumb product={p} size={56} radius={10} /></span>
+              <span className="hidden @md:block"><ProductThumb product={p} size={72} /></span>
+            </>
+          )}
           <span className="flex flex-col gap-0.5 min-w-0">
             <span className="flex items-center gap-2 min-w-0">
               <span className="font-semibold text-[17px] truncate">{p.name || 'Product name'}</span>
