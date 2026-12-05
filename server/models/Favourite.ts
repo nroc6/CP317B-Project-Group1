@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
-import { type Actor, DomainError, cleanString } from './types.ts';
+import { requireSupabaseAdmin } from '../supabaseAdmin.js';
+import { type Actor, DomainError, cleanString } from './types.js';
 
 type FavouriteTarget = 'market' | 'vendor' | 'product';
 

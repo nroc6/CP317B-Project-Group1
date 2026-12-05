@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
-import { type Actor, DomainError, cleanString, toDateOnly } from './types.ts';
-import { invalidateActorCache } from './User.ts';
+import { requireSupabaseAdmin } from '../supabaseAdmin.js';
+import { type Actor, DomainError, cleanString, toDateOnly } from './types.js';
+import { invalidateActorCache } from './User.js';
 
 // Throws unless the actor is a staff (admin) account.
 function assertAdmin(actor: Actor) {

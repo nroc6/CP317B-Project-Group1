@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
-import { type Actor, DomainError, cleanString, toDateOnly } from './types.ts';
-import { NEW_ORDER_ITEM_COLUMNS, isMissingColumnError, withoutColumns } from './schema.ts';
+import { requireSupabaseAdmin } from '../supabaseAdmin.js';
+import { type Actor, DomainError, cleanString, toDateOnly } from './types.js';
+import { NEW_ORDER_ITEM_COLUMNS, isMissingColumnError, withoutColumns } from './schema.js';
 import { pickupDays } from '../../src/lib/pickup.js';
 import { MAX_PER_LINE, SOLD_BY, isValidQty, lineCents, qtyText, round3, selling } from '../../src/lib/selling.js';
 

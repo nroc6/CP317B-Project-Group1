@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
+import { requireSupabaseAdmin } from '../supabaseAdmin.js';
 
 // Columns added by docs/migrations/2026-11-30_product_selling_stock_photos.sql.
 // Until that migration runs on a database, the server works without them: products save the

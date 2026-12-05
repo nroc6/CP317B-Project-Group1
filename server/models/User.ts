@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { requireSupabaseAdmin } from '../supabaseAdmin.ts';
-import { type Actor, DomainError, cleanString, toDateOnly } from './types.ts';
+import { requireSupabaseAdmin } from '../supabaseAdmin.js';
+import { type Actor, DomainError, cleanString, toDateOnly } from './types.js';
 
 type VendorFields = Pick<Actor, 'vendorId' | 'vendorName' | 'marketId' | 'marketName' | 'isApproved'>;
 
