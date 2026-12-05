@@ -45,7 +45,6 @@ function CartStepper({ item, onChange }) {
 function ReviewForm({ order, onDone, onCancel }) {
   const { accessToken } = useAuth();
   const { addToast } = useToast();
-  const confirm = useConfirm();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -106,6 +105,7 @@ function ReviewForm({ order, onDone, onCancel }) {
 export default function Cart() {
   const { cart, cartTotal, cartIsEstimate, removeFromCart, updateCartQuantity, placePreOrder, orders, user, isAuthenticated, transitionOrderStatus } = useAuth();
   const { addToast } = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
 
   const [pickupByVendor, setPickupByVendor] = useState({});
