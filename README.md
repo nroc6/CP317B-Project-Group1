@@ -1,111 +1,127 @@
 # Basket | Ontario Farmers' Market Pre-Order Platform
 
-Basket is a modern, responsive pre-order platform built specifically for Ontario farmers' markets. Customers reserve fresh local produce, artisanal sourdough, raw honey, and farmhouse cheeses in advance for weekend market pickup.
+Basket is a responsive pre-order platform for Ontario farmers' markets. Customers reserve local produce, bread, honey, cheese and more in advance, then pick up at the market.
 
-**Pickup Only**: Zero credit card information is collected online. Customers inspect their orders and pay vendors directly in person at the stall via Cash, Debit, or Interac e-Transfer.
+**Pickup only**: no card details are collected. Customers pay the vendor in person at the stall.
+
+Live site: <https://cp317b-project-group1.vercel.app/>
 
 ---
 
 ## 🌾 Key Features
 
-1. **Ontario Market Directory & Dual Map**:
-   - Interactive OpenStreetMap (Leaflet) view with deep-green pins across Southern & Eastern Ontario, plus a stylized regional SVG map fallback.
-   - City search with dropdown filter and privacy-preserving browser geolocation.
-   - 8 realistic Ontario markets: St. Jacobs, ByWard (Ottawa), Kensington (Toronto), Hamilton, Guelph, Kitchener, Covent Garden (London), and Peterborough.
+1. **Market map and list (`/`)**
+   - A custom-coloured vector map (MapLibre inside Leaflet, with OpenFreeMap data) that matches the site theme. Devices without WebGL 2 get standard OpenStreetMap tiles.
+   - Picking a market glides the map to it and opens a card. Pins that would overlap on phones merge into a numbered pin that zooms in.
+   - Works with mouse, touch and keyboard, and respects the reduced-motion setting.
+   - With location shared: markets sorted by distance, with a "Within 25 km" filter. Also "Open Saturday" and "Year-round" filters.
 
-2. **Market Pages (`/markets/:id`)**:
-   - Day-by-day operating hours tables, season status, and official market announcement cards (text + photo).
-   - Vendor directory cards linking directly to stall catalogues.
+2. **Market and vendor pages (`/markets/:id`, `/vendors/:id`)**
+   - Hours, season, announcements, directions and a vendor list.
+   - Products sold by item, by weight, or by weight in pieces (estimated price), with stock levels and photos.
+   - Reviews (1–5 stars) only from completed pickups.
 
-3. **Vendor Stall Pages (`/vendors/:id`)**:
-   - Weekly inventory with "Available this week" status badges, price/unit notation, and quantity steppers.
-   - Verified customer reviews (1–5 stars) restricted to completed pickup orders.
-   - Live synchronization with changes made in the Vendor Dashboard.
+3. **Cart and orders (`/cart`)**
+   - Items grouped by stall, with pickup dates taken from each market's real opening days over the next three weeks.
+   - Order history, cancellation and reviews.
 
-4. **Vendor Dashboard (`/dashboard`)**:
-   - Protected route for vendor accounts (customers are automatically redirected home with a toast).
-   - KPI summary cards (active items, pending pickups, estimated cash volume).
-   - Mobile-friendly product publishing form (name, price, unit, category, description, availability switch).
-   - Real-time Edit, Delete, and Availability toggles that immediately update public market pages.
+4. **Vendor dashboard (`/dashboard`)**
+   - Add, edit, duplicate and delete products, set weekly stock and restock, upload photos.
+   - Mark orders as picked up or missed.
 
-5. **Pre-Order Cart & Checkout (`/cart`)**:
-   - Cart items grouped by vendor and market stall.
-   - Pickup window selection (e.g., Saturday 8:30 AM – 10:00 AM) and grower notes.
-   - Instant confirmation screen reinforcing "Pay in person at pickup".
+5. **Staff panel (`/admin`)**
+   - New vendor stalls must be approved before shoppers see them.
 
-6. **Authentication & Session Persistence**:
-   - Customer and Vendor account roles stored in `localStorage`.
-   - Pre-orders, favourites, and product edits persist locally.
+6. **Accounts**
+   - Supabase authentication with customer, vendor and staff roles, and password reset.
+   - Orders, favourites and products are stored in the Supabase database.
 
 ---
 
-## 🔑 Demo Credentials
+## 🚀 Running Locally
 
-Test the prototype using these pre-configured accounts (or click the 1-click fill buttons on the `/login` screen):
-
-| Role | Email | Password | Details |
-| :--- | :--- | :--- | :--- |
-| **Customer** | `customer@basket.ca` | `demo1234` | Claire Dubois (Customer pre-order access) |
-| **Vendor** | `vendor@basket.ca` | `demo1234` | Eli & Sarah Martin, *Harvest Table Organics* (Full Vendor Dashboard access) |
-
-*You can also register a brand new customer or vendor account on the `/signup` screen.*
-
----
-
-## 🚀 Running the Prototype
+You need Node.js and a Supabase project with the Basket tables.
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start the local Vite development server (port 3000)
-npm run dev
-
-# 3. Build for production
-npm run build
+cp .env.example .env   # then fill in your Supabase keys
+npm run dev            # app and API on http://localhost:3000
 ```
+
+If port 3000 is taken, set `PORT` to another number in `.env`.
+
+| Command | What it does |
+| :--- | :--- |
+| `npm run build` | Production build into `dist/` |
+| `npm start` | Serve the production build (macOS or Linux) |
+| `npm run lint` | Type check |
+| `node src/lib/pickup.test.mjs` | Pickup date self-check |
+
+### Environment variables
+
+| Name | Used by | Notes |
+| :--- | :--- | :--- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Browser | Public project URL and anon key |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server | **Keep the service-role key secret** |
+| `ENABLE_DEMO_ACCOUNTS` | Server | Set to `false` to turn demo logins off |
+| `DEMO_ACCOUNT_PASSWORD` | Server | Leave as `demo1234`; the login buttons fill in that value |
+| `PORT`, `APP_URL` | Server | Local port and public site address |
+
+The map needs no API key.
+
+### Database
+
+Run [docs/migrations/2026-11-30_product_selling_stock_photos.sql](docs/migrations/2026-11-30_product_selling_stock_photos.sql) once in the Supabase SQL editor to enable stock, weights and product photos. Until then the app works without those options. The repository does not include the script that creates the base tables.
+
+### Deploying to Vercel
+
+`vercel.json` and `api/index.ts` run the Express API as a serverless function and serve the app from the same project. Add the environment variables in the Vercel project settings.
+
+---
+
+## 🔑 Demo Accounts
+
+Use the demo buttons on `/login` (shown when demo accounts are enabled):
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| Customer | `customer@basket.ca` | `demo1234` |
+| Vendor (*Harvest Table Organics*) | `vendor@basket.ca` | `demo1234` |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-├── index.html                  # HTML entry point with Fraunces & Plus Jakarta Sans fonts
-├── metadata.json               # Applet capabilities & description
+├── api/index.ts          # Vercel entry for the API
+├── server.ts             # Local server (API + app)
+├── server/
+│   ├── app.ts            # Express routes
+│   └── models/           # Users, products, orders, reviews, favourites, staff approval
 ├── src/
-│   ├── App.tsx                 # React Router v6 routing & layout wrappers
-│   ├── main.tsx                # React DOM entry
-│   ├── index.css               # Tailwind CSS theme & Leaflet styles
-│   ├── data.js                 # 8 Ontario markets, vendors, products, reviews, and storage helpers
-│   ├── context/
-│   │   ├── AuthContext.jsx     # User session, cart, pre-orders, and favourites in localStorage
-│   │   └── ToastContext.jsx    # Accessible, responsive toast notification system
-│   ├── components/
-│   │   ├── Header.jsx          # Search bar, cart counter, favourites, account links
-│   │   ├── Footer.jsx          # Vendor dashboard, staff login, demo mode indicator
-│   │   ├── MarketCard.jsx      # Market directory card with hours & vendor count
-│   │   ├── ProductCard.jsx     # Produce card with quantity steppers and reserve CTA
-│   │   └── OntarioMap.jsx      # Leaflet tile map + stylized Ontario SVG map fallback
-│   ├── pages/
-│   │   ├── Home.jsx            # Hero, map/list view toggle, city filter, market cards
-│   │   ├── MarketDetail.jsx    # Hours table, announcements box, vendor stall links
-│   │   ├── VendorDetail.jsx    # Weekly inventory, category filters, verified reviews
-│   │   ├── VendorDashboard.jsx # Vendor KPI summary, add/edit/delete product catalogue
-│   │   ├── Cart.jsx            # Grouped pre-order cart, pickup window selector, success screen
-│   │   ├── Login.jsx           # Demo credentials callout & 1-click test fill
-│   │   ├── Signup.jsx          # Customer vs Vendor registration with approval notice
-│   │   ├── Account.jsx         # Profile info, role badge, order history, delete account dialog
-│   │   ├── SearchResults.jsx   # Search results for markets and products
-│   │   └── Favourites.jsx      # Bookmarked markets and farm stalls
-└── README.md
+│   ├── App.tsx           # Routes and layout
+│   ├── index.css         # Tailwind theme, animations, map pin styles
+│   ├── pages/            # One file per screen
+│   ├── components/       # Header, footer, map, order and product rows
+│   ├── context/          # Auth and cart, toasts, confirm dialogs
+│   └── lib/
+│       ├── mapStyle.js   # Map colours and layers
+│       ├── groupPoints.js# Merges overlapping pins
+│       ├── pickup.js     # Pickup dates (shared with the server)
+│       ├── selling.js    # Prices, units and stock (shared with the server)
+│       ├── geo.js        # Location and distance
+│       └── supabase.js   # Browser Supabase client
+└── docs/                 # Specification, roadmap, migrations
 ```
 
 ---
 
-## 🎨 Brand Design Specifications
+## 🎨 Design
 
-- **Deep Green**: `#2F5D3A`
-- **Cream**: `#FAF6EE`
-- **Terracotta**: `#C96F4A`
-- **Charcoal**: `#232323`
-- **Typography**: `Fraunces` (Editorial Display & Headings) + `Plus Jakarta Sans` (Clean UI & Tabular Numbers)
+Colours and fonts are defined at the top of [src/index.css](src/index.css).
+
+- **Brand green** `#2C6B3F`, **dark green** `#17432A`
+- **Paper** `#F9FBF7`, **leaf** `#B7DD9B`
+- **Fonts**: Bricolage Grotesque (headings), Inter (interface)
+
+To recolour the map, edit the list at the top of [src/lib/mapStyle.js](src/lib/mapStyle.js).
