@@ -3,40 +3,66 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
+import mapStyle from '../lib/mapStyle.js';
+import { groupPoints } from '../lib/groupPoints.js';
+import { setWorkerUrl } from 'maplibre-gl';
+// Vite doesn't find MapLibre's worker file on its own.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+setWorkerUrl(workerUrl);
 
 const DEFAULT_CENTER = [43.5, -80.4];
 const DEFAULT_ZOOM = 10;
 
-// Plain dot pin with a white ring. Ink-black by default so it reads on green
-// parkland and grey streets alike; bigger when hovered in the list; brand green,
-// biggest and outlined in ink when selected. The 40px box keeps the tap target large.
-function pinIcon(state) {
-  const dot = state === 'selected' ? 26 : state === 'hover' ? 22 : 18;
-  const fill = state === 'selected' ? '#17432A' : '#2C6B3F';
-  const ring = state === 'selected'
-    ? 'box-shadow:0 0 0 3px #B7DD9B,0 4px 10px rgba(23,67,42,.45);'
-    : 'box-shadow:0 2px 6px rgba(28,27,23,.35);';
-  return L.divIcon({
-    className: 'bk-pin',
-    html: `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer"><span style="width:${dot}px;height:${dot}px;box-sizing:border-box;border-radius:50%;background:${fill};border:3px solid #fff;${ring}"></span></div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-  });
+// Leaflet's camera moves are JavaScript, so the CSS reduced-motion rule doesn't reach them.
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Short hops are quick, long jumps get time to be followed: 0.4s plus distance and zoom change, capped at 1.1s.
+function flySeconds(map, to, zoom) {
+  const screens = map.latLngToContainerPoint(to).distanceTo(map.getSize().divideBy(2)) / map.getSize().x;
+  return Math.min(1.1, 0.4 + 0.3 * screens + 0.1 * Math.abs(zoom - map.getZoom()));
 }
+
+// One element per pin for its whole life; data-state on it drives the CSS (see index.css),
+// so it can grow and shrink smoothly. The 40px box keeps the tap target large.
+const pinIcon = L.divIcon({
+  className: 'bk-pin',
+  html: '<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer"><span class="bk-dot"></span></div>',
+  iconSize: [40, 40],
+  iconAnchor: [20, 20],
+});
 
 const userIcon = L.divIcon({
   className: 'bk-pin',
-  html: `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;transform:translate(-50%,-11px);width:max-content">
-    <span style="width:16px;height:16px;border-radius:50%;background:#2D6CDF;border:3px solid #fff;box-shadow:0 0 0 8px rgba(45,108,223,.18)"></span>
-    <span style="font:600 12px 'Inter Variable',Inter,sans-serif;color:#1C1B17;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px">You</span></div>`,
+  html: '<div class="bk-you"><span></span><small>You</small></div>',
   iconSize: [0, 0],
 });
 
+// Leaflet gives markers button focus but no button keys.
+const onKeys = (marker, run) =>
+  marker.getElement().addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    run();
+  });
+
+// Stands in for pins that would overlap on a phone-sized map.
+const groupIcon = (n) =>
+  L.divIcon({ className: 'bk-pin', html: `<span class="bk-group">${n}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] });
+
+// Focus ring is inset: the zoom group clips anything drawn outside it.
 const iconBtn =
-  'w-11 h-11 bg-white flex items-center justify-center text-xl text-ink cursor-pointer hover:bg-soft';
+  'w-11 h-11 bg-white flex items-center justify-center text-ink cursor-pointer transition-colors hover:bg-soft active:bg-brand-soft focus-visible:-outline-offset-4';
+
+const Icon = ({ children }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    {children}
+  </svg>
+);
 
 // Leaflet map of markets with dot pins. `markets` items need { id, lat, lng }.
 // `renderPopup(market)` returns the card shown next to the selected pin.
@@ -44,9 +70,15 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const groupLayerRef = useRef(null);
+  const openerRef = useRef(null); // list row that opened the card from the keyboard
+  const [focusCard, setFocusCard] = useState(false);
   const markersRef = useRef(new Map());
   const [popupPos, setPopupPos] = useState(null);
   const popupRef = useRef(null);
+  const hasFitRef = useRef(false);
+  const lastPickRef = useRef(undefined);
+  const [flying, setFlying] = useState(false); // the card stays hidden while the camera flies
   // Latest selection/callback, read by Leaflet handlers bound once.
   const selectedRef = useRef(selectedMarketId);
   const onSelectRef = useRef(onSelectMarket);
@@ -55,16 +87,24 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, zoomControl: false });
-    // Tile server is a setting (see .env.example): OpenStreetMap's free servers by default,
-    // a paid/free-tier provider for the live site.
-    L.tileLayer(import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: import.meta.env.VITE_MAP_TILE_ATTRIBUTION || '© OpenStreetMap contributors',
-      maxZoom: 18,
-    }).addTo(map);
+    const map = L.map(containerRef.current, { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, zoomControl: false, maxZoom: 18 });
+    // Check first: if MapLibre fails while being added, the half-added layer crashes the page.
+    if (document.createElement('canvas').getContext('webgl2')) {
+      maplibreGL({
+        style: mapStyle,
+        updateInterval: 0, // the default 32ms redraws the map at half the pins' frame rate
+        attributionControl: { customAttribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+      }).addTo(map);
+    } else {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+    }
     map.attributionControl.setPrefix(false);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    groupLayerRef.current = L.layerGroup().addTo(map);
+    map.on('zoomend resize', () => regroupRef.current());
+    // Fires when a flight lands, or when the user takes over by dragging or zooming.
+    map.on('moveend', () => setFlying(false));
     // Clicking empty map closes the popup (pin clicks don't reach here).
     map.on('click', () => onSelectRef.current && onSelectRef.current(null));
     return () => {
@@ -72,6 +112,32 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
       mapRef.current = null;
     };
   }, []);
+
+  // On narrow maps, swap pins closer than 28px for one numbered pin that zooms in when tapped.
+  const regroup = () => {
+    const map = mapRef.current;
+    const groups = groupLayerRef.current;
+    if (!map || !groups) return;
+    groups.clearLayers();
+    const pins = [...markersRef.current];
+    pins.forEach(([, marker]) => (marker.getElement().style.display = ''));
+    if (map.getSize().x >= 480) return;
+    const points = pins
+      .filter(([id]) => id !== selectedRef.current)
+      .map(([, marker]) => ({ ...map.latLngToLayerPoint(marker.getLatLng()), marker }));
+    groupPoints(points, 28).forEach((group) => {
+      if (group.length < 2) return;
+      group.forEach(({ marker }) => (marker.getElement().style.display = 'none'));
+      const bounds = L.latLngBounds(group.map(({ marker }) => marker.getLatLng()));
+      const zoomIn = () => map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14, animate: !calm() });
+      const groupPin = L.marker(bounds.getCenter(), { icon: groupIcon(group.length), title: `${group.length} markets, zoom in` })
+        .on('click', zoomIn)
+        .addTo(groups);
+      onKeys(groupPin, zoomIn);
+    });
+  };
+  const regroupRef = useRef(regroup);
+  regroupRef.current = regroup;
 
   // Redraw pins and fit them in view.
   useEffect(() => {
@@ -84,22 +150,40 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     const points = [];
     markets.forEach((m) => {
       if (!m.lat || !m.lng) return;
-      const marker = L.marker([m.lat, m.lng], { icon: pinIcon(m.id === selectedMarketId ? 'selected' : 'normal'), title: m.name });
+      const marker = L.marker([m.lat, m.lng], { icon: pinIcon, title: m.name });
       // Clicking the open pin again closes it.
-      marker.on('click', () => onSelectRef.current && onSelectRef.current(selectedRef.current === m.id ? null : m.id));
+      const toggle = () => onSelectRef.current && onSelectRef.current(selectedRef.current === m.id ? null : m.id);
+      marker.on('click', toggle);
       marker.addTo(layer);
+      onKeys(marker, () => {
+        openerRef.current = marker.getElement();
+        setFocusCard(selectedRef.current !== m.id);
+        toggle();
+      });
+      // Set before first paint, so a rebuilt pin doesn't replay its growth.
+      marker.getElement().dataset.state = m.id === selectedMarketId ? 'selected' : 'normal';
       markersRef.current.set(m.id, marker);
       points.push([m.lat, m.lng]);
     });
     if (userLocation) {
-      L.marker([userLocation.lat, userLocation.lng], { icon: userIcon, interactive: false, keyboard: false }).addTo(layer);
+      L.marker([userLocation.lat, userLocation.lng], { icon: userIcon, interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(layer);
       points.push([userLocation.lat, userLocation.lng]);
     }
 
     map.invalidateSize();
     if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), { padding: [90, 90], maxZoom: 13, animate: false });
+      // The first view appears in place; later changes (filters, location) glide.
+      const pad = map.getSize().x < 480 ? 36 : 90; // phones can't spare 90px a side
+      const options = { padding: [pad, pad], maxZoom: 13 };
+      if (hasFitRef.current && !calm()) {
+        setFlying(true);
+        const bounds = L.latLngBounds(points);
+        const zoom = Math.min(options.maxZoom, map.getBoundsZoom(bounds, false, L.point(pad * 2, pad * 2)));
+        map.flyToBounds(bounds, { ...options, duration: flySeconds(map, bounds.getCenter(), zoom) });
+      } else map.fitBounds(L.latLngBounds(points), { ...options, animate: false });
+      if (markets.length > 0) hasFitRef.current = true; // the shopper's dot alone isn't the first view
     }
+    regroupRef.current();
     // Pins are rebuilt only when the list or location changes; selection is handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markets, userLocation, onSelectMarket]);
@@ -110,16 +194,37 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
       const m = markets.find((x) => x.id === id);
       if (!m) return;
       const state = id === selectedMarketId ? 'selected' : id === hoveredMarketId ? 'hover' : 'normal';
-      marker.setIcon(pinIcon(state));
+      marker.getElement().dataset.state = state;
       marker.setZIndexOffset(state === 'selected' ? 1000 : state === 'hover' ? 500 : 0);
     });
+    regroupRef.current();
   }, [selectedMarketId, hoveredMarketId, markets]);
+
+  // Glide to the picked market (not on the single-market page, where nothing can be picked).
+  // Layout effect: the card must be hidden before the first frame of the new pick is painted.
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    const last = lastPickRef.current;
+    lastPickRef.current = selectedMarketId;
+    const m = markets.find((x) => x.id === selectedMarketId);
+    if (!map || !onSelectRef.current || !m?.lat || !m?.lng || last === selectedMarketId) return;
+    // With a known location the page auto-picks the nearest market (on load, or when a filter
+    // hides the current pick); keep the overview then.
+    if (userLocation && last !== null && !markets.some((x) => x.id === last)) return;
+    const zoom = Math.max(map.getZoom(), 11);
+    if (calm()) map.setView([m.lat, m.lng], zoom, { animate: false });
+    else {
+      setFlying(true);
+      map.flyTo([m.lat, m.lng], zoom, { duration: flySeconds(map, [m.lat, m.lng], zoom) });
+    }
+  }, [selectedMarketId, markets, userLocation]);
 
   // Keep the React popup card next to the selected pin as the map moves.
   const updatePopup = useCallback(() => {
     const map = mapRef.current;
     const m = markets.find((x) => x.id === selectedMarketId);
     if (!map || !m) return setPopupPos(null);
+    if (flying) return; // hidden in flight; placed once it lands
     const size = map.getSize();
     // Narrow map (phones): show the card as a sheet along the bottom instead of beside the pin.
     if (size.x < 480) return setPopupPos({ sheet: true });
@@ -135,7 +240,7 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     left = Math.min(Math.max(EDGE, left), Math.max(EDGE, size.x - w - RIGHT_CONTROLS));
     const top = Math.min(Math.max(EDGE, p.y - 24), Math.max(EDGE, size.y - h - EDGE));
     setPopupPos({ left, top });
-  }, [markets, selectedMarketId]);
+  }, [markets, selectedMarketId, flying]);
 
   // Re-place once the card has rendered and its real size is known.
   useEffect(() => {
@@ -166,7 +271,8 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
+  // Layout effect: on landing, the card must be in place before it is painted.
+  useLayoutEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     updatePopup();
@@ -174,14 +280,40 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     return () => map.off('move zoom resize', updatePopup);
   }, [updatePopup]);
 
-  // Escape closes the popup.
+  // Escape closes the popup, handing focus back to the list row if it was in the card.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && selectedRef.current != null) onSelectRef.current && onSelectRef.current(null);
+      if (e.key !== 'Escape' || selectedRef.current == null) return;
+      const inCard = popupRef.current?.contains(document.activeElement);
+      onSelectRef.current && onSelectRef.current(null);
+      if (inCard) openerRef.current?.focus();
+    };
+    // A click with detail 0 came from Enter or Space: take that keyboard user to the card.
+    const onClick = (e) => {
+      const row = e.detail === 0 && e.target.closest?.('[aria-current]');
+      if (!row) return;
+      openerRef.current = row;
+      setFocusCard(true);
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
   }, []);
+
+  // Focus once the card is on screen (it is hidden during the flight).
+  useEffect(() => {
+    if (!focusCard || flying || !popupPos) return;
+    const id = requestAnimationFrame(() => {
+      const card = popupRef.current;
+      if (!card || getComputedStyle(card).visibility === 'hidden') return;
+      card.querySelector('a, button')?.focus({ preventScroll: true });
+      setFocusCard(false);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focusCard, flying, popupPos]);
 
   const selected = markets.find((x) => x.id === selectedMarketId);
 
@@ -189,32 +321,39 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     <div className="relative w-full h-full bg-map overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
 
-      {selected && popupPos && renderPopup &&
-        (popupPos.sheet ? (
-          <div ref={setPopupEl} className="absolute z-[500] left-3 right-3 bottom-3 [&>*]:w-full [&>*]:box-border">
-            {renderPopup(selected)}
-          </div>
-        ) : (
-          <div ref={setPopupEl} className="absolute z-[500]" style={{ left: popupPos.left, top: popupPos.top }}>
-            {renderPopup(selected)}
-          </div>
-        ))}
+      {selected && popupPos && renderPopup && (
+        // The outer box follows the pin; the inner one pops in. Both use transform, so they need separate elements.
+        <div
+          key={selected.id}
+          ref={setPopupEl}
+          className={`absolute z-[500] ${popupPos.sheet ? 'left-3 right-3 bottom-3 [&>*>*]:w-full [&>*>*]:box-border' : 'left-0 top-0'} ${flying ? 'invisible' : ''}`}
+          style={popupPos.sheet ? undefined : { transform: `translate3d(${popupPos.left}px, ${popupPos.top}px, 0)` }}
+        >
+          <div className={flying ? '' : 'animate-pop'}>{renderPopup(selected)}</div>
+        </div>
+      )}
 
-      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-[10px] overflow-hidden border border-line-2 bg-white">
-        <button type="button" aria-label="Zoom in" className={`${iconBtn} border-b border-line`} onClick={() => mapRef.current?.zoomIn()}>+</button>
-        <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => mapRef.current?.zoomOut()}>−</button>
+      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-[10px] overflow-hidden border border-line-2 bg-white shadow-soft">
+        <button type="button" aria-label="Zoom in" className={`${iconBtn} border-b border-line`} onClick={() => mapRef.current?.zoomIn()}><Icon><path d="M12 5v14M5 12h14" /></Icon></button>
+        <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => mapRef.current?.zoomOut()}><Icon><path d="M5 12h14" /></Icon></button>
       </div>
       {userLocation && (
         <button
           type="button"
           aria-label="Centre on my location"
-          onClick={() => mapRef.current?.setView([userLocation.lat, userLocation.lng], 12)}
-          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-[10px] border border-line-2`}
+          onClick={() => {
+            const map = mapRef.current;
+            const to = [userLocation.lat, userLocation.lng];
+            if (calm()) return map.setView(to, 12, { animate: false });
+            setFlying(true);
+            map.flyTo(to, 12, { duration: flySeconds(map, to, 12) });
+          }}
+          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-[10px] border border-line-2 shadow-soft`}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17432A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <Icon>
             <circle cx="12" cy="12" r="6" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-          </svg>
+          </Icon>
         </button>
       )}
     </div>
