@@ -20,7 +20,7 @@ export default function WorkspaceShell({ tag, tagClass = 'text-side-muted', iden
       <aside className="bk-dark flex-[1_1_240px] max-w-[260px] max-md:max-w-none max-md:basis-full max-md:min-w-0 box-border px-4 py-6 max-md:py-4 bg-side text-[#F4F3EE] flex flex-col gap-7 max-md:gap-3">
         <div className="flex flex-col gap-3.5 px-2">
           <Link to="/" className="flex items-baseline gap-2 no-underline text-white">
-            <span className="font-display font-extrabold text-[26px] tracking-[-0.04em] leading-none">basket</span>
+            <span className="font-display font-extrabold text-[26px] leading-none">basket</span>
             <span className={`text-xs font-semibold tracking-[0.06em] uppercase ${tagClass}`}>{tag}</span>
           </Link>
           {identity}

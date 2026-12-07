@@ -51,7 +51,7 @@ export function LetterTile({ name, colourKey, category, size = 88, radius = 12, 
   return (
     <span
       aria-hidden="true"
-      className={`flex items-end shrink-0 font-display font-extrabold leading-[0.8] tracking-[-0.04em] box-border ${className}`}
+      className={`flex items-end shrink-0 font-display font-extrabold leading-[0.8] box-border ${className}`}
       style={{
         width: size,
         height: size,
@@ -126,7 +126,7 @@ export function SearchIcon({ size = 16, color = 'currentColor' }) {
   );
 }
 
-// "♡ Favourite" toggle: outlined when off, solid green when on.
+// "♡ Favourite" toggle: soft when off, solid brown when on.
 export function FavouriteButton({ active, onClick }) {
   return (
     <button
@@ -134,7 +134,7 @@ export function FavouriteButton({ active, onClick }) {
       onClick={onClick}
       aria-pressed={active}
       className={`bk-btn px-[18px] ${
-        active ? 'bg-brand text-white border border-brand' : 'bg-white text-brand-dark border-[1.5px] border-brand hover:bg-brand-soft'
+        active ? 'bg-brand text-white border border-brand' : 'bg-soft text-ink border border-soft hover:bg-track'
       }`}
     >
       <HeartIcon filled={active} />

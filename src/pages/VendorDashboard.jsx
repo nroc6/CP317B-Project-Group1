@@ -62,7 +62,7 @@ const itemsLine = (o) =>
     })
     .join(' · ');
 
-const sectionTitle = 'm-0 font-display font-bold text-2xl tracking-[-0.03em]';
+const sectionTitle = 'm-0 font-display font-bold text-2xl';
 
 const SOLD_BY_OPTIONS = [
   { id: SOLD_BY.EACH, label: 'Each', hint: 'Fixed price per jar, bunch, loaf…' },
@@ -225,7 +225,7 @@ function ProductPanel({ mode, initial, onSave, onClose, saving, features = true 
       <button type="button" aria-label="Close" tabIndex={-1} onClick={requestClose} className="absolute inset-0 bg-ink/35 cursor-default" />
       <form onSubmit={submit} noValidate className="relative w-full max-w-[920px] h-full bg-paper shadow-[-12px_0_40px_rgba(28,27,23,.18)] flex flex-col">
         <header className="flex items-center justify-between gap-4 px-7 py-5 border-b border-line">
-          <h2 id="product-panel-title" className="m-0 font-display font-extrabold text-[28px] tracking-[-0.03em]">
+          <h2 id="product-panel-title" className="m-0 font-display font-extrabold text-[28px]">
             {mode === 'edit' ? `Edit ${initial.name}` : mode === 'duplicate' ? 'Duplicate product' : 'Add product'}
           </h2>
           <button type="button" onClick={requestClose} aria-label="Close panel" className="w-10 h-10 rounded-full text-2xl leading-none text-ink-3 hover:bg-soft cursor-pointer">×</button>
@@ -718,7 +718,7 @@ export default function VendorDashboard() {
   };
 
   const productList = (limit) => (
-    <ul className="list-none m-0 p-0 border-t border-brand">
+    <ul className="list-none m-0 p-0 border-t border-line-2">
       {(limit ? products.slice(0, limit) : products).map((p) => {
         const outOfStock = p.isAvailable && !isInStock(p);
         return (
@@ -754,7 +754,7 @@ export default function VendorDashboard() {
   );
 
   const orderList = (list, { showStatus = false } = {}) => (
-    <ul className="list-none m-0 p-0 border-t border-brand">
+    <ul className="list-none m-0 p-0 border-t border-line-2">
       {list.map((o) => (
         <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center py-3.5 border-b border-line">
           <span className="flex flex-col gap-0.5">
@@ -820,7 +820,7 @@ export default function VendorDashboard() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
               <p className="m-0 bk-eyebrow">Next market day</p>
-              <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em] leading-[1.05]">
+              <h1 className="m-0 font-display font-extrabold text-[44px] leading-[1.05]">
                 {selectedDay ? selectedDay.split(' — ').pop() : 'No pickups yet'}
               </h1>
             </div>
@@ -839,7 +839,7 @@ export default function VendorDashboard() {
               <h2 className={sectionTitle}>Pre-ordered so far</h2>
               <span className="text-[13px] text-muted">How much of each product to bring.</span>
             </div>
-            <div className="flex flex-col border-t border-brand">
+            <div className="flex flex-col border-t border-line-2">
               {totals.map((t) => (
                 <div key={t.id} className="grid grid-cols-[minmax(120px,200px)_minmax(0,1fr)_140px] gap-5 items-center py-4 border-b border-line">
                   <span className="font-semibold">{t.name}</span>
@@ -878,7 +878,7 @@ export default function VendorDashboard() {
       {section === 'products' && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em]">Products</h1>
+            <h1 className="m-0 font-display font-extrabold text-[44px]">Products</h1>
             <span className="flex flex-wrap gap-2">
               {features && restockButton}
               {addButton}
@@ -891,7 +891,7 @@ export default function VendorDashboard() {
 
       {section === 'orders' && (
         <section className="flex flex-col gap-6">
-          <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em]">Orders</h1>
+          <h1 className="m-0 font-display font-extrabold text-[44px]">Orders</h1>
           <div className="flex flex-col gap-3">
             <h2 className={sectionTitle}>Waiting for pickup</h2>
             {orderList(pending, { showStatus: true })}
@@ -905,7 +905,7 @@ export default function VendorDashboard() {
 
       {section === 'profile' && (
         <section className="flex flex-col gap-5 max-w-[560px]">
-          <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em]">Stall profile</h1>
+          <h1 className="m-0 font-display font-extrabold text-[44px]">Stall profile</h1>
           <dl className="m-0 grid grid-cols-[160px_1fr] gap-y-3 text-[15px]">
             <dt className="text-muted">Stall name</dt><dd className="m-0 font-semibold">{user.vendorName || '—'}</dd>
             <dt className="text-muted">Market</dt><dd className="m-0">{user.marketName || '—'}</dd>

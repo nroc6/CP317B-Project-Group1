@@ -86,11 +86,11 @@ export default function MarketDetail() {
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             {eyebrow && <p className="m-0 bk-eyebrow">{eyebrow}</p>}
-            <h1 className="m-0 font-display font-extrabold text-[52px] tracking-[-0.04em] leading-none">{market.name}</h1>
+            <h1 className="m-0 font-display font-extrabold text-[52px] leading-none">{market.name}</h1>
             {market.address && <p className="m-0 text-base text-ink-3">{market.address}</p>}
           </div>
 
-          <dl className="m-0 grid border-t border-brand border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
+          <dl className="m-0 grid border-t border-line-2 border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
             {hours.map((r, i) => (
               <div key={r.day} className={`py-3.5 flex flex-col gap-0.5 ${i === 0 ? 'pr-4' : 'px-4 border-l border-line'}`}>
                 <dt className="text-[13px] text-muted">{r.day}</dt>
@@ -120,12 +120,12 @@ export default function MarketDetail() {
 
       <section className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em]">
+          <h2 className="m-0 font-display font-bold text-[30px]">
             Vendors <span className="text-faint font-medium">{visibleVendors.length}</span>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 h-11 w-[280px] max-w-full px-3.5 box-border border border-line-2 rounded-[10px] bg-white">
-              <SearchIcon color="#5E5D57" />
+              <SearchIcon color="var(--color-muted)" />
               <label htmlFor="market-search" className="sr-only">Search in this market</label>
               <input
                 id="market-search"
@@ -146,7 +146,7 @@ export default function MarketDetail() {
           </div>
         </div>
 
-        <ul className="list-none m-0 p-0 border-t border-brand">
+        <ul className="list-none m-0 p-0 border-t border-line-2">
           {visibleVendors.map((v) => {
             const matched = q ? (v.products || []).filter((p) => p.name.toLowerCase().includes(q)).map((p) => p.name) : [];
             const onSale = (v.products || []).filter((p) => p.isAvailable).map((p) => p.name);
@@ -154,7 +154,7 @@ export default function MarketDetail() {
               <li key={v.id} className="border-b border-line">
                 <Link to={`/vendors/${v.id}`} className="flex flex-wrap items-start gap-x-8 gap-y-2 py-5 text-ink no-underline transition-colors hover:bg-soft">
                   <span className="flex flex-col gap-1 flex-[1_1_260px] min-w-0">
-                    <span className="font-display font-bold text-[22px] tracking-[-0.02em] leading-tight">{v.name}</span>
+                    <span className="font-display font-bold text-[22px] leading-tight">{v.name}</span>
                     <span className="text-sm text-muted">{v.shortDescription || v.category}</span>
                   </span>
                   <span className="flex flex-col gap-1 flex-[1_1_320px] min-w-0">

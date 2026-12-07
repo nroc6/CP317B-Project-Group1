@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { currentRows, weekdaysIn } from './pickup.js';
 
 // Great-circle distance between two lat/lng points, in km.
 export function distanceKm(a, b) {
@@ -47,28 +48,34 @@ export function useUserLocation() {
   return { location, status };
 }
 
-const DAY_ABBR = {
-  monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun',
-};
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const abbr = (day) => DAY_ABBR[String(day || '').toLowerCase()] || String(day || '').slice(0, 3);
-
-// Rows of a market's hours table that are actually open.
-function openRows(market) {
-  return (market?.hoursTable || []).filter((r) => r && r.hours && !/closed/i.test(r.hours));
+// Day numbers (0 = Sunday) as text: "Daily", "Wed–Sat", "Thu & Sat".
+function dayLabel(days) {
+  const order = [...days].map((d) => (d + 6) % 7).sort((a, b) => a - b);
+  if (order.length === 7) return 'Daily';
+  const names = order.map((d) => DAY_NAMES[d]);
+  const inARow = order[order.length - 1] - order[0] === order.length - 1;
+  if (order.length > 2 && inARow) return `${names[0]}–${names[names.length - 1]}`;
+  return names.length > 2 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names.join(' & ');
 }
+
+// Weekdays (0 = Sunday) when vendors are at the market at this time of year.
+function openDays(market) {
+  return new Set(currentRows(market?.hoursTable).flatMap((r) => [...weekdaysIn(r.day)]));
+}
+
+export const isOpenSaturday = (market) => openDays(market).has(6);
 
 // "Thu & Sat" style summary of market days.
 export function marketDays(market) {
-  const days = openRows(market).map((r) => abbr(r.day));
-  if (days.length === 0) return market?.summaryHours || '';
-  if (days.length <= 2) return days.join(' & ');
-  return `${days.slice(0, -1).join(', ')} & ${days[days.length - 1]}`;
+  return dayLabel(openDays(market)) || market?.summaryHours || '';
 }
 
 // "7:00 AM – 3:30 PM" -> "7–3:30"
 function compactHours(hours) {
   return String(hours)
+    .replace(/\s*\(.*?\)/g, '')
     .replace(/:00/g, '')
     .replace(/\s*(AM|PM)\s*/gi, '')
     .replace(/\s*[–-]\s*/g, '–')
@@ -77,15 +84,6 @@ function compactHours(hours) {
 
 // "Thu 7–3:30 · Sat 7–3:30" style line for map popups.
 export function marketHoursLine(market) {
-  const rows = openRows(market);
-  if (rows.length === 0) return market?.summaryHours || '';
-  return rows.map((r) => `${abbr(r.day)} ${compactHours(r.hours)}`).join(' · ');
-}
-
-// Pills for the market page: "Thu 7 am – 3:30 pm".
-export function marketHourPills(market) {
-  return openRows(market).map((r) => ({
-    key: r.day,
-    label: `${abbr(r.day)} ${String(r.hours).replace(/:00/g, '').replace(/\s*(AM|PM)/g, (m) => ' ' + m.trim().toLowerCase())}`,
-  }));
+  const rows = currentRows(market?.hoursTable);
+  return rows.map((r) => `${dayLabel(weekdaysIn(r.day))} ${compactHours(r.hours)}`).join(' · ') || market?.summaryHours || '';
 }

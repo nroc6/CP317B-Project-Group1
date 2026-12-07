@@ -38,8 +38,8 @@ export default function Header() {
   };
 
   const navClass = ({ isActive }) =>
-    `flex items-center gap-1.5 py-1 border-b-2 no-underline transition-colors ${
-      isActive ? 'text-white font-semibold border-leaf' : 'text-side-text border-transparent hover:text-white hover:border-white/40'
+    `flex items-center gap-1.5 py-1 border-b no-underline transition-colors ${
+      isActive ? 'text-ink font-semibold border-brand' : 'text-muted border-transparent hover:text-ink'
     }`;
 
   const marketsActive = location.pathname === '/' || location.pathname.startsWith('/markets') || location.pathname.startsWith('/vendors');
@@ -48,9 +48,9 @@ export default function Header() {
     <form
       onSubmit={handleSearch}
       role="search"
-      className={`${narrow ? 'w-full h-11' : 'flex-[1_1_420px] max-w-[720px] h-12'} flex items-center gap-2.5 pl-4 pr-1.5 border-[1.5px] border-transparent rounded-xl bg-white text-ink box-border shadow-soft transition-shadow focus-within:border-leaf focus-within:ring-4 focus-within:ring-leaf/30`}
+      className={`${narrow ? 'w-full h-11' : 'flex-[1_1_420px] max-w-[720px] h-12'} flex items-center gap-2.5 pl-4 pr-1.5 rounded-lg bg-soft text-ink box-border transition-shadow focus-within:ring-2 focus-within:ring-brand`}
     >
-      <SearchIcon size={18} color="var(--color-brand)" />
+      <SearchIcon size={18} color="var(--color-muted)" />
       <label htmlFor="global-search" className="sr-only">Search products, vendors or markets</label>
       <input
         id="global-search"
@@ -60,7 +60,7 @@ export default function Header() {
         placeholder={narrow ? 'Tomatoes, honey, St. Jacobs…' : 'Search tomatoes, honey, St. Jacobs…'}
         className="flex-1 min-w-0 border-0 outline-none bg-transparent text-[15px] placeholder:text-faint"
       />
-      <button type="submit" className={`${narrow ? 'h-8' : 'h-9'} px-3 rounded-lg bg-brand text-white text-sm font-medium cursor-pointer transition-colors hover:bg-brand-dark`}>
+      <button type="submit" className={`${narrow ? 'h-8' : 'h-9'} px-3 rounded-md bg-brand text-white text-sm font-medium cursor-pointer transition-colors hover:bg-brand-dark`}>
         Search
       </button>
     </form>
@@ -72,14 +72,14 @@ export default function Header() {
     <Link
       to="/login"
       aria-label="Sign in"
-      className="w-11 h-11 rounded-full border border-line-2 bg-white text-brand-dark flex items-center justify-center transition-colors hover:bg-brand-soft"
+      className="w-11 h-11 rounded-full bg-soft text-ink flex items-center justify-center transition-colors hover:bg-track"
     >
       <PersonIcon />
     </Link>
   );
 
   const cartBadge = cartItemCount > 0 && (
-    <span key={cartItemCount} className="min-w-5 h-5 px-1.5 rounded-full bg-leaf text-brand-dark text-xs font-bold flex items-center justify-center animate-bump">
+    <span key={cartItemCount} className="min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center animate-bump">
       {cartItemCount}
     </span>
   );
@@ -87,12 +87,12 @@ export default function Header() {
   // Phones: logo + icon buttons on one row, search underneath (about 110px instead of 150px).
   if (narrow) {
     const iconClass = ({ isActive }) =>
-      `relative w-11 h-11 rounded-full flex items-center justify-center no-underline ${isActive ? 'bg-white/15 text-white' : 'text-side-text hover:text-white'}`;
+      `relative w-11 h-11 rounded-full flex items-center justify-center no-underline ${isActive ? 'bg-soft text-ink' : 'text-muted hover:text-ink'}`;
     return (
-      <header className="bk-dark sticky top-0 z-[1100] bg-brand-dark border-b border-brand-dark shadow-lift">
+      <header className="sticky top-0 z-[1100] bg-paper">
         <div className="flex flex-col gap-2 px-4 pt-2 pb-3">
           <div className="flex items-center gap-1">
-            <Link to="/" className="font-display font-extrabold text-[26px] tracking-[-0.04em] leading-none text-white no-underline mr-auto" aria-label="Basket home">
+            <Link to="/" className="font-display font-extrabold text-[26px] leading-none text-logo no-underline mr-auto" aria-label="Basket home">
               basket
             </Link>
             <nav aria-label="Main" className="flex items-center gap-0.5">
@@ -116,9 +116,9 @@ export default function Header() {
   }
 
   return (
-    <header className="bk-dark sticky top-0 z-[1100] bg-brand-dark border-b border-brand-dark shadow-lift">
+    <header className="sticky top-0 z-[1100] bg-paper">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-7 py-3.5">
-        <Link to="/" className="font-display font-extrabold text-[28px] tracking-[-0.04em] leading-none text-white no-underline" aria-label="Basket home">
+        <Link to="/" className="font-display font-extrabold text-[28px] leading-none text-logo no-underline" aria-label="Basket home">
           basket
         </Link>
 
@@ -195,7 +195,7 @@ function AccountMenu({ user, isVendor, isAdmin, logout }) {
         aria-label="Account menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`w-11 h-11 rounded-full border bg-white text-brand-dark flex items-center justify-center cursor-pointer transition-colors hover:bg-brand-soft ${open ? 'border-leaf' : 'border-line-2'}`}
+        className={`w-11 h-11 rounded-full text-ink flex items-center justify-center cursor-pointer transition-colors hover:bg-track ${open ? 'bg-track' : 'bg-soft'}`}
       >
         <PersonIcon />
       </button>

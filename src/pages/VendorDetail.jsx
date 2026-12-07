@@ -101,9 +101,9 @@ export default function VendorDetail() {
     <Page className="gap-8 pt-7">
       {market ? <BackLink to={`/markets/${market.id}`}>{market.name}</BackLink> : <BackLink to="/">Back to map</BackLink>}
 
-      <section className="flex flex-wrap items-center gap-7 pb-8 border-b border-brand">
+      <section className="flex flex-wrap items-center gap-7 pb-8 border-b border-line-2">
         <div className="flex-[1_1_360px] flex flex-col gap-2.5">
-          <h1 className="m-0 font-display font-extrabold text-[52px] tracking-[-0.04em] leading-none">{vendor.name}</h1>
+          <h1 className="m-0 font-display font-extrabold text-[52px] leading-none">{vendor.name}</h1>
           <p className="m-0 text-base text-ink-3">
             {vendor.shortDescription || vendor.category}
             {avg != null && (
@@ -126,7 +126,7 @@ export default function VendorDetail() {
       <div className="flex flex-wrap gap-12 items-start">
         <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 className="m-0 font-display font-bold text-[28px] tracking-[-0.03em]">This week</h2>
+            <h2 className="m-0 font-display font-bold text-[28px]">This week</h2>
             <span className="text-sm text-muted">
               {vendor.pickupInstructions || (days ? `Pick up ${days} at the stall` : 'Pick up at the stall')}
             </span>
@@ -153,10 +153,10 @@ export default function VendorDetail() {
         </section>
 
         <aside id="reviews" className="flex-[1_1_300px] flex flex-col gap-4">
-          <h2 className="m-0 font-display font-bold text-[28px] tracking-[-0.03em]">Reviews</h2>
+          <h2 className="m-0 font-display font-bold text-[28px]">Reviews</h2>
           {avg != null ? (
             <div className="flex items-baseline gap-2.5 pb-4 border-b border-line">
-              <span className="font-display font-extrabold text-5xl tracking-[-0.04em] leading-none">{avg.toFixed(1)}</span>
+              <span className="font-display font-extrabold text-5xl leading-none">{avg.toFixed(1)}</span>
               <span className="text-sm text-muted">from {reviews.length} pickup{reviews.length === 1 ? '' : 's'}</span>
             </div>
           ) : (

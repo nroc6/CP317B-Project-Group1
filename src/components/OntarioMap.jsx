@@ -10,18 +10,14 @@ import 'leaflet/dist/leaflet.css';
 const DEFAULT_CENTER = [43.5, -80.4];
 const DEFAULT_ZOOM = 10;
 
-// Plain dot pin with a white ring. Ink-black by default so it reads on green
-// parkland and grey streets alike; bigger when hovered in the list; brand green,
-// biggest and outlined in ink when selected. The 40px box keeps the tap target large.
+// Plain espresso dot with a white ring: bigger when hovered in the list, biggest and
+// darker when selected. The 40px box keeps the tap target large.
 function pinIcon(state) {
   const dot = state === 'selected' ? 26 : state === 'hover' ? 22 : 18;
-  const fill = state === 'selected' ? '#17432A' : '#2C6B3F';
-  const ring = state === 'selected'
-    ? 'box-shadow:0 0 0 3px #B7DD9B,0 4px 10px rgba(23,67,42,.45);'
-    : 'box-shadow:0 2px 6px rgba(28,27,23,.35);';
+  const fill = state === 'selected' ? '#2B1D15' : '#4A372B';
   return L.divIcon({
     className: 'bk-pin',
-    html: `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer"><span style="width:${dot}px;height:${dot}px;box-sizing:border-box;border-radius:50%;background:${fill};border:3px solid #fff;${ring}"></span></div>`,
+    html: `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer"><span style="width:${dot}px;height:${dot}px;box-sizing:border-box;border-radius:50%;background:${fill};border:3px solid #fff"></span></div>`,
     iconSize: [40, 40],
     iconAnchor: [20, 20],
   });
@@ -31,16 +27,17 @@ const userIcon = L.divIcon({
   className: 'bk-pin',
   html: `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;transform:translate(-50%,-11px);width:max-content">
     <span style="width:16px;height:16px;border-radius:50%;background:#2D6CDF;border:3px solid #fff;box-shadow:0 0 0 8px rgba(45,108,223,.18)"></span>
-    <span style="font:600 12px 'Inter Variable',Inter,sans-serif;color:#1C1B17;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px">You</span></div>`,
+    <span style="font:600 12px 'Nunito Sans Variable',sans-serif;color:#3B2A20;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px">You</span></div>`,
   iconSize: [0, 0],
 });
 
 const iconBtn =
-  'w-11 h-11 bg-white flex items-center justify-center text-xl text-ink cursor-pointer hover:bg-soft';
+  'w-11 h-11 bg-white flex items-center justify-center text-xl text-ink cursor-pointer hover:bg-soft border-0';
 
 // Leaflet map of markets with dot pins. `markets` items need { id, lat, lng }.
 // `renderPopup(market)` returns the card shown next to the selected pin.
-export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup }) {
+// `padLeft` is the width covered by a panel floating over the map's left side.
+export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup, padLeft = 0 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -98,11 +95,11 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
 
     map.invalidateSize();
     if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), { padding: [90, 90], maxZoom: 13, animate: false });
+      map.fitBounds(L.latLngBounds(points), { paddingTopLeft: [90 + padLeft, 90], paddingBottomRight: [90, 90], maxZoom: 13, animate: false });
     }
     // Pins are rebuilt only when the list or location changes; selection is handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markets, userLocation, onSelectMarket]);
+  }, [markets, userLocation, onSelectMarket, padLeft]);
 
   // Restyle pins on selection.
   useEffect(() => {
@@ -132,10 +129,10 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     // Prefer the right of the pin; flip to the left when it wouldn't fit, then keep it inside the map.
     let left = p.x + 28;
     if (left + w > size.x - RIGHT_CONTROLS) left = p.x - 28 - w;
-    left = Math.min(Math.max(EDGE, left), Math.max(EDGE, size.x - w - RIGHT_CONTROLS));
+    left = Math.min(Math.max(padLeft + EDGE, left), Math.max(EDGE, size.x - w - RIGHT_CONTROLS));
     const top = Math.min(Math.max(EDGE, p.y - 24), Math.max(EDGE, size.y - h - EDGE));
     setPopupPos({ left, top });
-  }, [markets, selectedMarketId]);
+  }, [markets, selectedMarketId, padLeft]);
 
   // Re-place once the card has rendered and its real size is known.
   useEffect(() => {
@@ -200,8 +197,8 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
           </div>
         ))}
 
-      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-[10px] overflow-hidden border border-line-2 bg-white">
-        <button type="button" aria-label="Zoom in" className={`${iconBtn} border-b border-line`} onClick={() => mapRef.current?.zoomIn()}>+</button>
+      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-lg overflow-hidden bg-white">
+        <button type="button" aria-label="Zoom in" className={`${iconBtn}`} onClick={() => mapRef.current?.zoomIn()}>+</button>
         <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => mapRef.current?.zoomOut()}>−</button>
       </div>
       {userLocation && (
@@ -209,9 +206,9 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
           type="button"
           aria-label="Centre on my location"
           onClick={() => mapRef.current?.setView([userLocation.lat, userLocation.lng], 12)}
-          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-[10px] border border-line-2`}
+          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-lg`}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17432A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="6" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
           </svg>

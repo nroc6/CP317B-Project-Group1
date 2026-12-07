@@ -147,9 +147,9 @@ export default function Cart() {
             <PageTitle title="Your cart" subtitle="Each vendor packs your order separately. You collect it at their stall." />
 
             {groups.map((g) => (
-              <article key={g.vendorId} className="border-t border-brand pt-[18px] flex flex-col gap-3.5">
+              <article key={g.vendorId} className="border-t border-line-2 pt-[18px] flex flex-col gap-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">
+                  <h2 className="m-0 font-display font-bold text-[22px]">
                     <Link to={`/vendors/${g.vendorId}`} className="text-ink no-underline hover:underline">{g.vendorName}</Link>
                   </h2>
                   {g.options.length > 0 && (
@@ -207,7 +207,7 @@ export default function Cart() {
           </section>
 
           <aside className="flex-[1_1_320px] box-border p-6 rounded-2xl bg-white border border-line flex flex-col gap-4">
-            <h2 className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">Summary</h2>
+            <h2 className="m-0 font-display font-bold text-[22px]">Summary</h2>
             <dl className="m-0 flex flex-col gap-2 text-[15px]">
               {groups.map((g) => (
                 <div key={g.vendorId} className="flex justify-between gap-4">
@@ -217,7 +217,7 @@ export default function Cart() {
               ))}
               <div className="flex justify-between items-baseline pt-3.5 mt-1.5 border-t border-line">
                 <dt className="font-semibold">Total</dt>
-                <dd className="m-0 font-display font-extrabold text-[32px] tracking-[-0.03em] tabular">{cartIsEstimate && '≈ '}{money(cartTotal)}</dd>
+                <dd className="m-0 font-display font-extrabold text-[32px] tabular">{cartIsEstimate && '≈ '}{money(cartTotal)}</dd>
               </div>
             </dl>
             {cartIsEstimate && (
@@ -239,7 +239,7 @@ export default function Cart() {
 
       {isAuthenticated && (
         <section className="flex flex-col gap-4">
-          <h2 className="m-0 font-display font-bold text-[30px] tracking-[-0.03em]">Your orders</h2>
+          <h2 className="m-0 font-display font-bold text-[30px]">Your orders</h2>
           {history.length === 0 && <p className="m-0 text-muted">{placed.length ? 'No other orders.' : 'No orders yet.'}</p>}
           {upcoming.map(orderCard)}
           {past.length > 0 && (

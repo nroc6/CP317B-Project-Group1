@@ -151,7 +151,7 @@ export default function SearchResults() {
       {show('Products') && results.products.length > 0 && (
         <section className="flex flex-col gap-1">
           <h2 className="h-section m-0 mb-2">Products</h2>
-          <ul className="list-none m-0 p-0 border-t border-brand">
+          <ul className="list-none m-0 p-0 border-t border-line-2">
             {results.products.map((p) => (
               <li key={p.id} className="flex items-center gap-3 sm:gap-[18px] py-4 border-b border-line">
                 <ProductThumb product={p} size={56} radius={10} />

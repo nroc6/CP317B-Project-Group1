@@ -90,7 +90,7 @@ export default function Account() {
     <main className="max-w-[1100px] mx-auto w-full box-border px-7 pt-10 pb-16 flex flex-wrap gap-14 items-start">
       <aside className="flex-[1_1_240px] max-w-[280px] flex flex-col gap-6">
         <div className="flex flex-col gap-0.5">
-          <p className="m-0 font-display font-bold text-[26px] tracking-[-0.03em]">Hi, {user.firstName}</p>
+          <p className="m-0 font-display font-bold text-[26px]">Hi, {user.firstName}</p>
           <p className="m-0 text-sm text-muted">{user.email}</p>
         </div>
         <nav aria-label="Account" className="flex flex-col gap-0.5">
@@ -116,7 +116,7 @@ export default function Account() {
 
       <div className="flex-[999_1_480px] min-w-0 max-w-[560px] flex flex-col gap-12">
         <form onSubmit={handleSave} className="flex flex-col gap-5">
-          <h1 className="m-0 mb-1 font-display font-extrabold text-[44px] tracking-[-0.04em] leading-[1.05]">My details</h1>
+          <h1 className="m-0 mb-1 font-display font-extrabold text-[44px] leading-[1.05]">My details</h1>
           <div className="grid grid-cols-2 gap-4">
             <label className="bk-label">
               First name

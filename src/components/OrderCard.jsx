@@ -93,7 +93,7 @@ export default function OrderCard({ order: o, rating, onCancel, onReviewed }) {
     <article className="bk-card p-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex flex-col gap-0.5 min-w-0">
-          <h3 className="m-0 font-display font-bold text-[20px] tracking-[-0.02em]">{o.pickupWindow?.replace(' — ', ' · ') || 'Order received'}</h3>
+          <h3 className="m-0 font-display font-bold text-[20px]">{o.pickupWindow?.replace(' — ', ' · ') || 'Order received'}</h3>
           {o.vendorName && <p className="m-0 text-sm font-semibold">{o.vendorName}</p>}
           {hours && <p className="m-0 text-sm tabular">Open {hours}</p>}
           {where && <p className="m-0 text-sm text-muted">{where}</p>}
