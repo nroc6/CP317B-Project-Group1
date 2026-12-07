@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthPage from '../components/AuthPage.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 const DEMO_PASSWORD = 'demo1234';
@@ -61,8 +62,7 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
-      <div className="w-full max-w-[420px] flex flex-col gap-6">
+    <AuthPage>
         <div className="flex flex-col gap-1.5">
           <h1 className="h-page m-0 text-[44px]">Sign in</h1>
           <p className="m-0 text-muted">Pre-order from your market, or manage your stall.</p>
@@ -74,7 +74,7 @@ export default function Login() {
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6 bk-card">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="bk-label">
             Email
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="bk-input font-normal" required />
@@ -113,7 +113,6 @@ export default function Login() {
             </div>
           </div>
         )}
-      </div>
-    </main>
+      </AuthPage>
   );
 }

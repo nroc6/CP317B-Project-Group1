@@ -24,10 +24,7 @@
   --color-danger-line: #E8C9C4;
   --color-pending: #C7851F;
   --color-staff: #E8B04B;
-  --color-side: #3B2A20;
-  --color-side-active: #574335;
-  --color-side-text: #EADFCB;
-  --color-side-muted: #CDBDA3;
+  --color-side: #F4EDDE;
   --color-map: #F8F3E8;
   --shadow-soft: 0 0 #0000;
   --shadow-lift: 0 10px 28px -14px rgb(59 42 32 / .3);
@@ -62,10 +59,6 @@
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
-  /* Light ring on the dark brown sidebar. */
-  .bk-dark :focus-visible {
-    outline-color: var(--color-side-text);
-  }
   a {
     color: inherit;
   }
@@ -92,14 +85,14 @@
   line-height: 1.15;
 }
 
-/* White card with a soft hairline. */
+/* Soft filled card, no outline. */
 @utility bk-card {
-  @apply bg-white border border-line rounded-[14px] shadow-soft;
+  @apply bg-soft rounded-xl;
   &:is(a) {
-    transition: transform .25s var(--ease-out-expo), box-shadow .25s var(--ease-out-expo), border-color .2s;
+    transition: background-color .2s;
   }
   &:is(a):hover {
-    @apply -translate-y-0.5 shadow-lift border-brand;
+    @apply bg-track;
   }
 }
 @utility bk-btn {
@@ -132,18 +125,18 @@
     @apply bg-ink text-paper;
   }
 }
-/* Underlined tab; aria-selected="true" for the active tab. */
+/* Tab, drawn like a filter chip; aria-selected="true" for the active tab. */
 @utility bk-tab {
-  @apply h-12 -mb-px flex items-center gap-1.5 text-[15px] text-ink-3 border-b-2 border-transparent cursor-pointer transition-colors hover:text-brand;
+  @apply h-11 px-4 flex items-center gap-1.5 rounded-lg text-sm font-medium bg-soft text-ink cursor-pointer transition-colors hover:bg-track;
   &[aria-selected='true'] {
-    @apply text-brand-dark font-semibold border-brand;
+    @apply bg-ink text-paper;
   }
 }
 @utility bk-input {
   @apply w-full h-12 px-3.5 bg-white border border-line-3 rounded-[10px] text-[15px] text-ink placeholder:text-faint transition-shadow focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand;
 }
 @utility bk-select {
-  @apply h-11 px-3 bg-white border border-line-2 rounded-[10px] text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand/30;
+  @apply h-11 px-3 bg-soft border border-soft rounded-lg text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand/30;
 }
 @utility bk-label {
   @apply flex flex-col gap-1.5 text-sm font-semibold;
@@ -153,6 +146,18 @@
 }
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Controls sitting on a soft fill use the lighter paper colour so they still show. */
+.bg-soft :is(.bk-btn-secondary, .bk-select),
+.bk-card :is(.bk-btn-secondary, .bk-select) {
+  background-color: var(--color-paper);
+  border-color: var(--color-paper);
+}
+.bg-soft .bk-btn-secondary:hover,
+.bk-card .bk-btn-secondary:hover {
+  background-color: var(--color-track);
+  border-color: var(--color-track);
 }
 
 /* Motion: page entrance, popovers, and the cart count bump. */

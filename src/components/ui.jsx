@@ -216,5 +216,5 @@ export function PageMessage({ title, body, action }) {
 
 // Empty-state line used inside lists.
 export function EmptyNote({ children }) {
-  return <p className="m-0 py-8 text-center text-muted border border-dashed border-line-2 rounded-[14px]">{children}</p>;
+  return <p className="m-0 py-8 text-center text-muted rounded-xl bg-soft">{children}</p>;
 }

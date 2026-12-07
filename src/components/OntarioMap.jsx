@@ -36,8 +36,9 @@ const iconBtn =
 
 // Leaflet map of markets with dot pins. `markets` items need { id, lat, lng }.
 // `renderPopup(market)` returns the card shown next to the selected pin.
+// `controls={false}` hides the zoom buttons (map used as a backdrop).
 // `padLeft` is the width covered by a panel floating over the map's left side.
-export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup, padLeft = 0 }) {
+export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup, padLeft = 0, controls = true }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -197,7 +198,7 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
           </div>
         ))}
 
-      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-lg overflow-hidden bg-white">
+      <div hidden={!controls} className="absolute right-5 top-5 z-[500] flex flex-col [&[hidden]]:hidden rounded-lg overflow-hidden bg-white">
         <button type="button" aria-label="Zoom in" className={`${iconBtn}`} onClick={() => mapRef.current?.zoomIn()}>+</button>
         <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => mapRef.current?.zoomOut()}>−</button>
       </div>

@@ -704,7 +704,7 @@ export default function VendorDashboard() {
       <LetterTile name={user.vendorName || 'V'} colourKey={vendorId} size={36} radius={8} fontSize={18} className="!items-center !justify-center !p-0" />
       <span className="flex flex-col leading-tight">
         <span className="font-semibold text-sm">{user.vendorName || 'Your stall'}</span>
-        <span className="text-xs text-side-muted">{user.marketName || 'No market yet'}</span>
+        <span className="text-xs text-muted">{user.marketName || 'No market yet'}</span>
       </span>
     </div>
   );
@@ -718,11 +718,11 @@ export default function VendorDashboard() {
   };
 
   const productList = (limit) => (
-    <ul className="list-none m-0 p-0 border-t border-line-2">
+    <ul className="list-none m-0 p-0 flex flex-col gap-1">
       {(limit ? products.slice(0, limit) : products).map((p) => {
         const outOfStock = p.isAvailable && !isInStock(p);
         return (
-          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 border-b border-line">
+          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <span className="flex items-center gap-3 flex-[1_1_220px] min-w-0">
               <ProductThumb product={p} size={44} radius={8} />
               <span className="flex flex-col min-w-0">
@@ -754,9 +754,9 @@ export default function VendorDashboard() {
   );
 
   const orderList = (list, { showStatus = false } = {}) => (
-    <ul className="list-none m-0 p-0 border-t border-line-2">
+    <ul className="list-none m-0 p-0 flex flex-col gap-1">
       {list.map((o) => (
-        <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center py-3.5 border-b border-line">
+        <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center px-5 py-4 mb-2 bk-card">
           <span className="flex flex-col gap-0.5">
             <span className="font-semibold">
               <span className="text-muted font-medium tabular">{o.id}</span> · {o.customerName?.split(' ')[0] || 'Customer'} · {money(o.total)}
@@ -839,12 +839,12 @@ export default function VendorDashboard() {
               <h2 className={sectionTitle}>Pre-ordered so far</h2>
               <span className="text-[13px] text-muted">How much of each product to bring.</span>
             </div>
-            <div className="flex flex-col border-t border-line-2">
+            <div className="flex flex-col">
               {totals.map((t) => (
-                <div key={t.id} className="grid grid-cols-[minmax(120px,200px)_minmax(0,1fr)_140px] gap-5 items-center py-4 border-b border-line">
+                <div key={t.id} className="grid grid-cols-[minmax(120px,200px)_minmax(0,1fr)_140px] gap-5 items-center py-2.5">
                   <span className="font-semibold">{t.name}</span>
                   <span role="img" aria-label={`${stockText(t, t.qty)} pre-ordered`} className="h-2.5 rounded-[5px] bg-track overflow-hidden block">
-                    <span className="block h-full rounded-[5px] bg-brand" style={{ width: t.pct }} />
+                    <span className="block h-full rounded-[5px] bg-logo" style={{ width: t.pct }} />
                   </span>
                   <span className="tabular text-right font-semibold">{stockText(t, t.qty)}</span>
                 </div>

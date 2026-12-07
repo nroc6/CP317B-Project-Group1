@@ -15,6 +15,8 @@ import { BackLink, FavouriteButton, Page, PageLoading, PageMessage, SearchIcon, 
 // "7:00 AM – 3:30 PM" -> "7:00 – 3:30"
 const shortHours = (h) => String(h || '').replace(/\s*(AM|PM)/gi, '').replace(/\s*[–-]\s*/, ' – ');
 
+const PANEL_SPACE = 444; // info panel floating over the map: 24px gap + 420px
+
 // /markets/:id — market header with hours and mini map, then the searchable vendor grid.
 export default function MarketDetail() {
   const { id } = useParams();
@@ -74,49 +76,43 @@ export default function MarketDetail() {
   if (errorMsg || !market) return <PageMessage title={errorMsg || 'Market not found'} />;
 
   const dist = location ? distanceKm(location, market) : null;
-  const eyebrow = [dist != null ? `${formatKm(dist)} away` : null, market.city].filter(Boolean).join(' · ');
   const hours = (market.hoursTable || []).filter((r) => r.hours && !/closed/i.test(r.hours));
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(market.address || market.name)}`;
 
   return (
-    <Page className="gap-9 pt-7">
-      <BackLink to="/">Back to map</BackLink>
-
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-10 items-start">
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            {eyebrow && <p className="m-0 bk-eyebrow">{eyebrow}</p>}
-            <h1 className="m-0 font-display font-extrabold text-[52px] leading-none">{market.name}</h1>
-            {market.address && <p className="m-0 text-base text-ink-3">{market.address}</p>}
-          </div>
-
-          <dl className="m-0 grid border-t border-line-2 border-b border-b-line" style={{ gridTemplateColumns: `repeat(${hours.length + 1}, minmax(0, 1fr))` }}>
-            {hours.map((r, i) => (
-              <div key={r.day} className={`py-3.5 flex flex-col gap-0.5 ${i === 0 ? 'pr-4' : 'px-4 border-l border-line'}`}>
-                <dt className="text-[13px] text-muted">{r.day}</dt>
-                <dd className="m-0 font-semibold tabular">{shortHours(r.hours)}</dd>
-              </div>
-            ))}
-            <div className={`py-3.5 flex flex-col gap-0.5 ${hours.length ? 'px-4 border-l border-line' : 'pr-4'}`}>
-              <dt className="text-[13px] text-muted">Season</dt>
-              <dd className="m-0 font-semibold">{market.season || '—'}</dd>
-            </div>
-          </dl>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <FavouriteButton active={isFavourite(market.id)} onClick={() => toggleFav(market, 'market')} />
-            <a href={directionsUrl} target="_blank" rel="noreferrer" className="bk-btn-secondary px-[18px] no-underline">Directions</a>
-          </div>
-          {market.description && <p className="m-0 text-[13px] text-muted">{market.description}</p>}
-          {market.announcement?.text && (
-            <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">{market.announcement.text}</p>
-          )}
+    <>
+      <section className="relative">
+        <div className="relative h-56 lg:absolute lg:inset-0 lg:h-auto">
+          <OntarioMap markets={mapMarkets} selectedMarketId={market.id} padLeft={window.innerWidth >= 1024 ? PANEL_SPACE : 0} />
         </div>
-
-        <div className="relative h-[300px] rounded-2xl overflow-hidden">
-          <OntarioMap markets={mapMarkets} selectedMarketId={market.id} />
+        <div className="px-4 pt-6 lg:p-6 lg:min-h-[420px] flex pointer-events-none">
+          <div className="pointer-events-auto relative z-[600] w-full lg:w-[420px] box-border lg:p-6 rounded-[14px] bg-paper flex flex-col gap-4">
+            <BackLink to="/">Back to map</BackLink>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="m-0 font-display text-[34px] leading-[1.12]">{market.name}</h1>
+              <p className="m-0 text-sm text-muted">{[dist != null ? `${formatKm(dist)} away` : null, market.address || market.city].filter(Boolean).join(' · ')}</p>
+            </div>
+            <dl className="m-0 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-5 gap-y-1 text-sm">
+              {hours.map((r) => (
+                <React.Fragment key={r.day}>
+                  <dt className="text-muted">{r.day}</dt>
+                  <dd className="m-0 font-semibold tabular">{shortHours(r.hours)}</dd>
+                </React.Fragment>
+              ))}
+              <dt className="text-muted">Season</dt>
+              <dd className="m-0 font-semibold">{market.season || '—'}</dd>
+            </dl>
+            <div className="flex flex-wrap items-center gap-2 mt-auto">
+              <a href={directionsUrl} target="_blank" rel="noreferrer" className="bk-btn-primary flex-1 no-underline">Directions</a>
+              <FavouriteButton active={isFavourite(market.id)} onClick={() => toggleFav(market, 'market')} />
+            </div>
+          </div>
         </div>
       </section>
+
+      <Page className="gap-6">
+      {market.description && <p className="m-0 max-w-[70ch] text-muted">{market.description}</p>}
+      {market.announcement?.text && <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">{market.announcement.text}</p>}
 
       <section className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -124,7 +120,7 @@ export default function MarketDetail() {
             Vendors <span className="text-faint font-medium">{visibleVendors.length}</span>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 h-11 w-[280px] max-w-full px-3.5 box-border border border-line-2 rounded-[10px] bg-white">
+            <div className="flex items-center gap-2 h-11 w-[280px] max-w-full px-3.5 box-border rounded-lg bg-soft focus-within:ring-2 focus-within:ring-brand">
               <SearchIcon color="var(--color-muted)" />
               <label htmlFor="market-search" className="sr-only">Search in this market</label>
               <input
@@ -146,36 +142,35 @@ export default function MarketDetail() {
           </div>
         </div>
 
-        <ul className="list-none m-0 p-0 border-t border-line-2">
+        <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-3">
           {visibleVendors.map((v) => {
             const matched = q ? (v.products || []).filter((p) => p.name.toLowerCase().includes(q)).map((p) => p.name) : [];
             const onSale = (v.products || []).filter((p) => p.isAvailable).map((p) => p.name);
             return (
-              <li key={v.id} className="border-b border-line">
-                <Link to={`/vendors/${v.id}`} className="flex flex-wrap items-start gap-x-8 gap-y-2 py-5 text-ink no-underline transition-colors hover:bg-soft">
-                  <span className="flex flex-col gap-1 flex-[1_1_260px] min-w-0">
-                    <span className="font-display font-bold text-[22px] leading-tight">{v.name}</span>
-                    <span className="text-sm text-muted">{v.shortDescription || v.category}</span>
+              <li key={v.id} className="flex">
+                <Link to={`/vendors/${v.id}`} className="bk-card w-full min-h-[168px] box-border p-6 flex flex-col gap-2 text-ink no-underline">
+                  <span className="font-display text-[22px] leading-tight">{v.name}</span>
+                  <span className="text-sm text-muted">{v.shortDescription || v.category}</span>
+                  <span className="text-[15px]">
+                    {matched.length ? `Sells ${matched.join(', ')}` : onSale.slice(0, 3).join(', ') || 'Nothing listed this week'}
+                    {!matched.length && onSale.length > 3 && <span className="text-muted"> and {onSale.length - 3} more</span>}
                   </span>
-                  <span className="flex flex-col gap-1 flex-[1_1_320px] min-w-0">
-                    <span className="text-[17px] leading-snug">
-                      {matched.length ? `Sells ${matched.join(', ')}` : onSale.slice(0, 4).join(', ') || 'Nothing listed this week'}
-                      {!matched.length && onSale.length > 4 && <span className="text-muted"> and {onSale.length - 4} more</span>}
-                    </span>
-                    <span className="text-sm text-muted tabular">{ratingText(v)}</span>
+                  <span className="mt-auto flex justify-between gap-3 text-sm">
+                    <span className="tabular">{ratingText(v)}</span>
+                    <span className="font-semibold">See stall</span>
                   </span>
-                  <span className="self-center text-sm font-semibold text-brand">See stall</span>
                 </Link>
               </li>
             );
           })}
         </ul>
         {visibleVendors.length === 0 && (
-          <p className="m-0 py-8 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+          <p className="m-0 py-8 text-center text-muted rounded-xl bg-soft">
             {vendors.length === 0 ? 'No vendors at this market yet.' : 'No vendors match your search.'}
           </p>
         )}
       </section>
-    </Page>
+      </Page>
+    </>
   );
 }

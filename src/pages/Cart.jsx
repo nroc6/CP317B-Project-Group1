@@ -25,10 +25,10 @@ function CartStepper({ item, onChange }) {
   const atMax = item.quantity + rules.step > max + 1e-9;
   const label = rules.soldBy === SOLD_BY.WEIGHT ? qtyText(item, item.quantity) : String(item.quantity);
   return (
-    <span className="flex items-center h-10 border border-line-2 rounded-[10px] bg-white shrink-0" aria-label={`Amount of ${item.name}`}>
-      <button type="button" aria-label={`Less ${item.name}`} disabled={atMin} onClick={() => onChange(stepQty(item, item.quantity, -1, max))} className="w-9 h-[38px] text-lg cursor-pointer disabled:text-faint disabled:cursor-default">−</button>
+    <span className="flex items-center h-11 rounded-lg bg-paper shrink-0" aria-label={`Amount of ${item.name}`}>
+      <button type="button" aria-label={`Less ${item.name}`} disabled={atMin} onClick={() => onChange(stepQty(item, item.quantity, -1, max))} className="w-9 h-11 text-lg cursor-pointer disabled:text-faint disabled:cursor-default">−</button>
       <span className={`${rules.soldBy === SOLD_BY.WEIGHT ? 'min-w-14' : 'min-w-6'} text-center font-semibold tabular text-sm whitespace-nowrap`}>{label}</span>
-      <button type="button" aria-label={`More ${item.name}`} disabled={atMax} onClick={() => onChange(stepQty(item, item.quantity, 1, max))} className="w-9 h-[38px] text-lg cursor-pointer disabled:text-faint disabled:cursor-default">+</button>
+      <button type="button" aria-label={`More ${item.name}`} disabled={atMax} onClick={() => onChange(stepQty(item, item.quantity, 1, max))} className="w-9 h-11 text-lg cursor-pointer disabled:text-faint disabled:cursor-default">+</button>
     </span>
   );
 }
@@ -142,12 +142,12 @@ export default function Cart() {
           <Link to="/" className="bk-btn-secondary self-start no-underline">Back to markets</Link>
         </section>
       ) : (
-        <div className="flex flex-wrap gap-10 items-start">
-          <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-6">
+        <div className="flex flex-wrap gap-6 items-start">
+          <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-3">
             <PageTitle title="Your cart" subtitle="Each vendor packs your order separately. You collect it at their stall." />
 
             {groups.map((g) => (
-              <article key={g.vendorId} className="border-t border-line-2 pt-[18px] flex flex-col gap-3.5">
+              <article key={g.vendorId} className="bk-card p-6 max-sm:p-4 flex flex-col gap-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="m-0 font-display font-bold text-[22px]">
                     <Link to={`/vendors/${g.vendorId}`} className="text-ink no-underline hover:underline">{g.vendorName}</Link>
@@ -180,7 +180,7 @@ export default function Cart() {
                 </div>
                 <ul className="list-none m-0 p-0">
                   {g.items.map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 border-b border-line">
+                    <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
                       <span className="flex items-center gap-4 flex-[1_1_200px] min-w-0">
                         <ProductThumb product={i} size={48} radius={10} />
                         <span className="flex flex-col min-w-0">
@@ -200,13 +200,13 @@ export default function Cart() {
             ))}
 
             {groups.length === 0 && (
-              <p className="m-0 py-10 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+              <p className="m-0 py-10 text-center text-muted rounded-xl bg-soft">
                 Your cart is empty. <Link to="/" className="text-brand font-semibold">Browse markets</Link>
               </p>
             )}
           </section>
 
-          <aside className="flex-[1_1_320px] box-border p-6 rounded-2xl bg-white border border-line flex flex-col gap-4">
+          <aside className="flex-[1_1_320px] box-border p-6 rounded-xl bg-white flex flex-col gap-4">
             <h2 className="m-0 font-display font-bold text-[22px]">Summary</h2>
             <dl className="m-0 flex flex-col gap-2 text-[15px]">
               {groups.map((g) => (
@@ -215,7 +215,7 @@ export default function Cart() {
                   <dd className="m-0 tabular">{g.estimate && '≈ '}{money(g.total)}</dd>
                 </div>
               ))}
-              <div className="flex justify-between items-baseline pt-3.5 mt-1.5 border-t border-line">
+              <div className="flex justify-between items-baseline pt-2">
                 <dt className="font-semibold">Total</dt>
                 <dd className="m-0 font-display font-extrabold text-[32px] tabular">{cartIsEstimate && '≈ '}{money(cartTotal)}</dd>
               </div>

@@ -10,7 +10,7 @@ import { useToast } from '../context/ToastContext.jsx';
 
 const sideLink = 'flex items-center h-11 px-3 rounded-[10px] text-ink-2 no-underline hover:bg-soft';
 const workspaceLink =
-  'flex items-center justify-between h-12 px-3.5 rounded-[10px] border border-line-2 bg-white text-ink font-semibold no-underline hover:border-ink';
+  'flex items-center justify-between h-12 px-3.5 rounded-lg bg-soft text-ink font-semibold no-underline hover:bg-track';
 
 // /account — "My details" form, links to orders/favourites, vendor/admin workspaces, logout and delete.
 export default function Account() {
@@ -99,7 +99,7 @@ export default function Account() {
           <Link to="/favourites" className={sideLink}>Favourites</Link>
         </nav>
         {(isVendor || isAdmin) && (
-          <div className="flex flex-col gap-2 pt-5 border-t border-line">
+          <div className="flex flex-col gap-2">
             <p className="m-0 mb-1 text-xs font-semibold tracking-[0.08em] uppercase text-muted">Workspaces</p>
             {isVendor && (
               <Link to="/dashboard" className={workspaceLink}><span>Vendor dashboard</span><span aria-hidden="true">→</span></Link>
@@ -132,7 +132,7 @@ export default function Account() {
             <input type="email" value={user.email} readOnly className="bk-input font-normal bg-soft text-ink-3" />
           </label>
 
-          <div className="flex flex-col gap-3 py-3.5 border-y border-line">
+          <div className="flex flex-col gap-3 px-5 py-4 bk-card">
             <div className="flex items-center justify-between gap-4">
               <span className="flex flex-col">
                 <span className="text-sm font-semibold">Password</span>
@@ -160,7 +160,7 @@ export default function Account() {
           </button>
         </form>
 
-        <section className="flex flex-col gap-2.5 p-5 rounded-[14px] border border-danger-line bg-danger-soft">
+        <section className="flex flex-col gap-2.5 pt-2">
           <h2 className="m-0 text-base font-semibold">Delete account</h2>
           <p className="m-0 text-sm text-ink-3">Permanently removes your account, orders and favourites. This can't be undone.</p>
           {confirmDelete ? (

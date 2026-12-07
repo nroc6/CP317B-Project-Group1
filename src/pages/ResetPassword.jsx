@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthPage from '../components/AuthPage.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 // /reset-password — asks for an email link; opened from that link (signed in), sets the new password.
@@ -45,14 +46,13 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-7 py-14">
-      <div className="w-full max-w-[420px] flex flex-col gap-6">
+    <AuthPage>
         <h1 className="h-page m-0 text-[40px]">{setting ? 'Set a new password' : 'Reset your password'}</h1>
         {linkFailed && !setting && <p role="alert" className="m-0 text-sm text-danger">That reset link has expired or was already used. Request a new one.</p>}
         {sentTo && !setting ? (
           <p role="status" className="m-0 text-ink-3">If there’s an account for <strong className="text-ink">{sentTo}</strong>, a reset link is on its way. Open it on this device.</p>
         ) : (
-          <form onSubmit={submit} noValidate className="flex flex-col gap-4 p-6 bk-card">
+          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             <label className="bk-label">
               {setting ? 'New password (8 characters or more)' : 'Email'}
               <input
@@ -71,7 +71,6 @@ export default function ResetPassword() {
           </form>
         )}
         {!setting && <Link to="/login" className="self-start text-sm text-brand font-semibold">Back to sign in</Link>}
-      </div>
-    </div>
+      </AuthPage>
   );
 }
