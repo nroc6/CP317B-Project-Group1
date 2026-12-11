@@ -40,6 +40,28 @@ Live site: <https://cp317b-project-group1.vercel.app/>
 
 ## 🚀 Running Locally
 
+### Quick start (offline, no keys needed)
+
+You only need Node.js 20 or newer.
+
+```bash
+npm install
+npm run local          # opens on http://localhost:3000
+```
+
+This starts a local stand-in for Supabase (`local/mock-supabase.mjs`) next to the normal app server, with all the markets, vendors and products already loaded. Accounts, orders, reviews, favourites and photos are saved in `local/.data/` and persist between runs. Run `npm run local:reset` to start over from the seed data.
+
+| Account | Password | What to try |
+| :--- | :--- | :--- |
+| `customer@basket.ca` | `demo1234` | Browse, search, cart, check out, cancel, review, favourites |
+| `vendor@basket.ca` | `demo1234` | Vendor dashboard for Harvest Table Organics: products, stock, photos, mark orders picked up or missed |
+| `staff@basket.ca` | `demo1234` | Admin Panel (`/admin`): approve the pending stall "Shah Family Greens" |
+| `newvendor@basket.ca` | `demo1234` | A vendor whose stall is still waiting for approval |
+
+There's no email locally. A password-reset link is printed in the terminal instead.
+
+### With a real Supabase project
+
 You need Node.js and a Supabase project with the Basket tables.
 
 ```bash

@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 const ConfirmContext = createContext(null);
@@ -60,9 +55,9 @@ export function ConfirmProvider({ children }) {
       {children}
       {request && (
         <div className="fixed inset-0 z-[1500] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
-          <button type="button" aria-label="Cancel" onClick={() => close(false)} className="absolute inset-0 bg-side/55 cursor-default" />
+          <button type="button" aria-label="Cancel" onClick={() => close(false)} className="absolute inset-0 bg-ink/55 cursor-default" />
           <div className="relative w-full max-w-[420px] bg-white rounded-2xl border border-line shadow-lift p-6 flex flex-col gap-3 animate-pop">
-            <h2 id="confirm-title" className="m-0 font-display font-bold text-[22px] tracking-[-0.02em]">{request.title}</h2>
+            <h2 id="confirm-title" className="m-0 font-display font-bold text-[22px]">{request.title}</h2>
             {request.body && <p id="confirm-body" className="m-0 text-[15px] text-ink-2">{request.body}</p>}
             <div className="flex flex-wrap justify-end gap-2 pt-3">
               <button type="button" onClick={() => close(false)} className="bk-btn-secondary">{request.cancelLabel}</button>

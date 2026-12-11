@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // The authenticated user making a request, resolved server-side from their access token.
 export interface Actor {
   id: string;

@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchSearchSuggestions, searchCatalog } from '../data.js';
@@ -128,18 +123,18 @@ export default function SearchResults() {
       </div>
 
       {query && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line">
-          <div role="tablist" aria-label="Result type" className="flex gap-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div role="tablist" aria-label="Result type" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="bk-tab">
                 {t}
-                <span className="text-[13px] text-muted font-medium">{counts[t]}</span>
+                <span className="opacity-75">{counts[t]}</span>
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm text-muted pb-2">
+          <label className="flex items-center gap-2 text-sm text-muted">
             Sort
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className="bk-select h-10">
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="bk-select">
               <option value="distance">Distance</option>
               <option value="price">Price: low to high</option>
               <option value="rating">Rating</option>
@@ -151,14 +146,14 @@ export default function SearchResults() {
       {show('Products') && results.products.length > 0 && (
         <section className="flex flex-col gap-1">
           <h2 className="h-section m-0 mb-2">Products</h2>
-          <ul className="list-none m-0 p-0 border-t border-brand">
-            {results.products.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 sm:gap-[18px] py-4 border-b border-line">
+          <ul className="list-none m-0 p-0 flex flex-col gap-0.5 sm:-mx-5">
+            {results.products.map((p, i) => (
+              <li key={p.id} className={`flex items-center gap-3 sm:gap-[18px] py-4 sm:px-5 rounded-xl ${i === 0 ? 'sm:bg-soft' : ''}`}>
                 <ProductThumb product={p} size={56} radius={10} />
                 <span className="flex flex-col gap-0.5 min-w-0 flex-1">
                   <Link to={`/vendors/${p.vendorId}`} className="font-semibold text-base text-ink no-underline hover:underline">{p.name}</Link>
                   <span className="text-sm text-muted">
-                    {[p.vendor.name, p.market?.name, p.distance != null ? formatKm(p.distance) : null].filter(Boolean).join(' · ')}
+                    {[p.vendor.name, p.market?.name, p.market && marketDays(p.market), p.distance != null ? formatKm(p.distance) : null].filter(Boolean).join(' · ')}
                   </span>
                   {!isInStock(p) && <span className="self-start mt-0.5 px-2 py-0.5 rounded-md bg-soft text-xs font-semibold text-muted">Sold out this week</span>}
                 </span>
@@ -166,7 +161,7 @@ export default function SearchResults() {
                   {priceAmount(p)}
                   <span className="block text-xs font-normal text-muted">{selling(p).unit}</span>
                 </span>
-                <Link to={`/vendors/${p.vendorId}`} className="bk-btn-secondary no-underline">View</Link>
+                <Link to={`/vendors/${p.vendorId}`} className={`${i === 0 ? 'bk-btn-primary' : 'bk-btn-secondary'} no-underline`}>View</Link>
               </li>
             ))}
           </ul>
@@ -213,7 +208,7 @@ export default function SearchResults() {
       )}
 
       {query && !loading && counts.All === 0 && !error && (
-        <div className="m-0 py-10 px-4 flex flex-col items-center gap-3 text-center text-muted border border-dashed border-line-2 rounded-[14px]">
+        <div className="m-0 py-10 px-4 flex flex-col items-center gap-3 text-center text-muted rounded-xl bg-soft">
           <p className="m-0 [overflow-wrap:anywhere]">Nothing matches “{query}” yet. Check the spelling, or try one word.</p>
           {data?.didYouMean && (
             <p className="m-0 text-ink">

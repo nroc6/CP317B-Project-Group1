@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { HeartIcon, ProductThumb, money, priceText } from './ui.jsx';
@@ -19,8 +14,8 @@ export default function ProductRow({ product: p, qty, room, onStep, onAdd, added
   const stepperText = rules.soldBy === SOLD_BY.WEIGHT ? qtyText(p, qty) : String(qty);
 
   return (
-    <li className="@container border-b border-line list-none">
-      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-3 py-[18px]">
+    <li className="@container list-none">
+      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-3 py-3">
         <span className="flex items-center gap-4 flex-[1_1_240px] min-w-0">
           {p.imageUrl && (
             <>
@@ -62,10 +57,10 @@ export default function ProductRow({ product: p, qty, room, onStep, onAdd, added
         ) : inStock ? (
           <span className="flex flex-col items-stretch gap-1.5 flex-[1_1_100%] @md:flex-none">
             <span className="flex items-center gap-2.5">
-              <span className="flex items-center h-11 border border-line-2 rounded-[10px] bg-white shrink-0">
-                <button type="button" aria-label="Less" onClick={() => onStep(-1)} disabled={(!canAdd && !preview) || qty - rules.step < rules.step - 1e-9} className="w-10 h-[42px] text-lg cursor-pointer disabled:text-faint disabled:cursor-default">−</button>
+              <span className="flex items-center h-11 rounded-lg bg-soft shrink-0">
+                <button type="button" aria-label="Less" onClick={() => onStep(-1)} disabled={(!canAdd && !preview) || qty - rules.step < rules.step - 1e-9} className="w-10 h-11 text-lg cursor-pointer disabled:text-faint disabled:cursor-default">−</button>
                 <span className={`${rules.soldBy === SOLD_BY.WEIGHT ? 'min-w-14' : 'min-w-5'} text-center font-semibold tabular whitespace-nowrap`}>{stepperText}</span>
-                <button type="button" aria-label="More" onClick={() => onStep(1)} disabled={(!canAdd && !preview) || qty + rules.step > room + 1e-9} className="w-10 h-[42px] text-lg cursor-pointer disabled:text-faint disabled:cursor-default">+</button>
+                <button type="button" aria-label="More" onClick={() => onStep(1)} disabled={(!canAdd && !preview) || qty + rules.step > room + 1e-9} className="w-10 h-11 text-lg cursor-pointer disabled:text-faint disabled:cursor-default">+</button>
               </span>
               <button
                 type="button"

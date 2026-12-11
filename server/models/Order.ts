@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { requireSupabaseAdmin } from '../supabaseAdmin.js';
 import { type Actor, DomainError, cleanString, toDateOnly } from './types.js';
 import { NEW_ORDER_ITEM_COLUMNS, isMissingColumnError, withoutColumns } from './schema.js';

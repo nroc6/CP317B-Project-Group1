@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -10,7 +5,7 @@ import { useToast } from '../context/ToastContext.jsx';
 
 const sideLink = 'flex items-center h-11 px-3 rounded-[10px] text-ink-2 no-underline hover:bg-soft';
 const workspaceLink =
-  'flex items-center justify-between h-12 px-3.5 rounded-[10px] border border-line-2 bg-white text-ink font-semibold no-underline hover:border-ink';
+  'flex items-center justify-between h-12 px-3.5 rounded-lg bg-soft text-ink font-semibold no-underline hover:bg-track';
 
 // /account — "My details" form, links to orders/favourites, vendor/admin workspaces, logout and delete.
 export default function Account() {
@@ -90,7 +85,7 @@ export default function Account() {
     <main className="max-w-[1100px] mx-auto w-full box-border px-7 pt-10 pb-16 flex flex-wrap gap-14 items-start">
       <aside className="flex-[1_1_240px] max-w-[280px] flex flex-col gap-6">
         <div className="flex flex-col gap-0.5">
-          <p className="m-0 font-display font-bold text-[26px] tracking-[-0.03em]">Hi, {user.firstName}</p>
+          <p className="m-0 font-display font-bold text-[26px]">Hi, {user.firstName}</p>
           <p className="m-0 text-sm text-muted">{user.email}</p>
         </div>
         <nav aria-label="Account" className="flex flex-col gap-0.5">
@@ -99,7 +94,7 @@ export default function Account() {
           <Link to="/favourites" className={sideLink}>Favourites</Link>
         </nav>
         {(isVendor || isAdmin) && (
-          <div className="flex flex-col gap-2 pt-5 border-t border-line">
+          <div className="flex flex-col gap-2">
             <p className="m-0 mb-1 text-xs font-semibold tracking-[0.08em] uppercase text-muted">Workspaces</p>
             {isVendor && (
               <Link to="/dashboard" className={workspaceLink}><span>Vendor dashboard</span><span aria-hidden="true">→</span></Link>
@@ -116,7 +111,7 @@ export default function Account() {
 
       <div className="flex-[999_1_480px] min-w-0 max-w-[560px] flex flex-col gap-12">
         <form onSubmit={handleSave} className="flex flex-col gap-5">
-          <h1 className="m-0 mb-1 font-display font-extrabold text-[44px] tracking-[-0.04em] leading-[1.05]">My details</h1>
+          <h1 className="m-0 mb-1 font-display font-extrabold text-[44px] leading-[1.05]">My details</h1>
           <div className="grid grid-cols-2 gap-4">
             <label className="bk-label">
               First name
@@ -132,7 +127,7 @@ export default function Account() {
             <input type="email" value={user.email} readOnly className="bk-input font-normal bg-soft text-ink-3" />
           </label>
 
-          <div className="flex flex-col gap-3 py-3.5 border-y border-line">
+          <div className="flex flex-col gap-3 px-5 py-4 bk-card">
             <div className="flex items-center justify-between gap-4">
               <span className="flex flex-col">
                 <span className="text-sm font-semibold">Password</span>
@@ -160,7 +155,7 @@ export default function Account() {
           </button>
         </form>
 
-        <section className="flex flex-col gap-2.5 p-5 rounded-[14px] border border-danger-line bg-danger-soft">
+        <section className="flex flex-col gap-2.5 pt-2">
           <h2 className="m-0 text-base font-semibold">Delete account</h2>
           <p className="m-0 text-sm text-ink-3">Permanently removes your account, orders and favourites. This can't be undone.</p>
           {confirmDelete ? (

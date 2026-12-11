@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -47,7 +42,7 @@ function ReviewForm({ order, onDone, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 pt-4 border-t border-line">
+    <form onSubmit={submit} className="flex flex-col gap-3 pt-2">
       <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -93,7 +88,7 @@ export default function OrderCard({ order: o, rating, onCancel, onReviewed }) {
     <article className="bk-card p-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex flex-col gap-0.5 min-w-0">
-          <h3 className="m-0 font-display font-bold text-[20px] tracking-[-0.02em]">{o.pickupWindow?.replace(' — ', ' · ') || 'Order received'}</h3>
+          <h3 className="m-0 font-display font-bold text-[20px]">{o.pickupWindow?.replace(' — ', ' · ') || 'Order received'}</h3>
           {o.vendorName && <p className="m-0 text-sm font-semibold">{o.vendorName}</p>}
           {hours && <p className="m-0 text-sm tabular">Open {hours}</p>}
           {where && <p className="m-0 text-sm text-muted">{where}</p>}
@@ -108,9 +103,9 @@ export default function OrderCard({ order: o, rating, onCancel, onReviewed }) {
       </div>
 
       {o.items?.length > 0 && (
-        <ul className="list-none m-0 p-0 border-t border-line text-[15px]">
+        <ul className="list-none m-0 p-0 text-[15px]">
           {o.items.map((i) => (
-            <li key={i.id} className="flex justify-between gap-4 py-2 border-b border-line">
+            <li key={i.id} className="flex justify-between gap-4 py-1">
               <span className="min-w-0 break-words">{i.name} <span className="text-muted">· {qtyText(i, i.quantity)}</span></span>
               <span className="tabular whitespace-nowrap">{money(i.lineTotal)}</span>
             </li>
@@ -124,7 +119,7 @@ export default function OrderCard({ order: o, rating, onCancel, onReviewed }) {
           <span className="tabular whitespace-nowrap">{o.isEstimate && '≈ '}{money(o.total)}</span>
         </p>
       )}
-      {pending && o.pickupInstructions && <p className="m-0 px-3 py-2.5 rounded-lg bg-soft text-sm">{o.pickupInstructions}</p>}
+      {pending && o.pickupInstructions && <p className="m-0 px-3 py-2.5 rounded-lg bg-paper text-sm">{o.pickupInstructions}</p>}
 
       {pending && (
         <button type="button" onClick={onCancel} className="self-start h-11 text-sm text-muted underline cursor-pointer hover:text-ink">Cancel order</button>

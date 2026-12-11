@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { fetchVendorDetail } from '../data.js';
@@ -101,9 +96,9 @@ export default function VendorDetail() {
     <Page className="gap-8 pt-7">
       {market ? <BackLink to={`/markets/${market.id}`}>{market.name}</BackLink> : <BackLink to="/">Back to map</BackLink>}
 
-      <section className="flex flex-wrap items-center gap-7 pb-8 border-b border-brand">
+      <section className="flex flex-wrap items-center gap-7">
         <div className="flex-[1_1_360px] flex flex-col gap-2.5">
-          <h1 className="m-0 font-display font-extrabold text-[52px] tracking-[-0.04em] leading-none">{vendor.name}</h1>
+          <h1 className="m-0 font-display text-[44px] leading-[1.1]">{vendor.name}</h1>
           <p className="m-0 text-base text-ink-3">
             {vendor.shortDescription || vendor.category}
             {avg != null && (
@@ -114,23 +109,13 @@ export default function VendorDetail() {
               </>
             )}
           </p>
-          <p className="m-0 flex flex-wrap gap-2 text-sm">
-            {market && <span className="px-2.5 py-1 rounded-md bg-soft">{[market.name, days].filter(Boolean).join(' · ')}</span>}
-            {vendor.stallLocation && <span className="px-2.5 py-1 rounded-md bg-soft">{vendor.stallLocation}</span>}
-            <span className="px-2.5 py-1 rounded-md bg-brand-soft text-brand font-semibold">Pickup at market</span>
-          </p>
         </div>
         {!isOwnStall && <FavouriteButton active={isFavourite(vendor.id)} onClick={() => toggleFav(vendor, 'vendor')} />}
       </section>
 
       <div className="flex flex-wrap gap-12 items-start">
         <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 className="m-0 font-display font-bold text-[28px] tracking-[-0.03em]">This week</h2>
-            <span className="text-sm text-muted">
-              {vendor.pickupInstructions || (days ? `Pick up ${days} at the stall` : 'Pick up at the stall')}
-            </span>
-          </div>
+          <h2 className="m-0 font-display text-[28px]">This week</h2>
 
           <ul className="list-none m-0 p-0 flex flex-col">
             {products.map((p) => (
@@ -152,18 +137,25 @@ export default function VendorDetail() {
           {products.length === 0 && <p className="m-0 py-6 text-muted">No products listed this week.</p>}
         </section>
 
-        <aside id="reviews" className="flex-[1_1_300px] flex flex-col gap-4">
-          <h2 className="m-0 font-display font-bold text-[28px] tracking-[-0.03em]">Reviews</h2>
+        <aside className="flex-[1_1_320px] flex flex-col gap-3">
+          <section className="bk-card p-6 flex flex-col gap-2 text-sm">
+            <h2 className="m-0 font-display text-[22px]">Pickup at the market</h2>
+            {market && <p className="m-0 font-semibold">{[market.name, days].filter(Boolean).join(' · ')}</p>}
+            {vendor.stallLocation && <p className="m-0 text-muted">{vendor.stallLocation}</p>}
+            <p className="m-0 text-muted">{vendor.pickupInstructions || 'Pay and collect your order at the stall.'}</p>
+          </section>
+          <section id="reviews" className="bk-card p-6 flex flex-col gap-4">
+          <h2 className="m-0 font-display text-[22px]">Reviews</h2>
           {avg != null ? (
-            <div className="flex items-baseline gap-2.5 pb-4 border-b border-line">
-              <span className="font-display font-extrabold text-5xl tracking-[-0.04em] leading-none">{avg.toFixed(1)}</span>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-4xl leading-none">{avg.toFixed(1)}</span>
               <span className="text-sm text-muted">from {reviews.length} pickup{reviews.length === 1 ? '' : 's'}</span>
             </div>
           ) : (
-            <p className="m-0 pb-4 border-b border-line text-sm text-muted">No reviews yet. Reviews come from completed pickups.</p>
+            <p className="m-0 text-sm text-muted">No reviews yet. Reviews come from completed pickups.</p>
           )}
           {shownReviews.map((r) => (
-            <article key={r.id} className="flex flex-col gap-1.5 pb-4 border-b border-line">
+            <article key={r.id} className="flex flex-col gap-1.5">
               <span className="flex justify-between text-sm">
                 <span className="font-semibold">{r.customerName}</span>
                 <Stars rating={r.rating} />
@@ -176,6 +168,7 @@ export default function VendorDetail() {
               {showAllReviews ? 'Show fewer' : `All ${reviews.length} reviews`}
             </button>
           )}
+          </section>
         </aside>
       </div>
     </Page>

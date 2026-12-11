@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../lib/supabase.js';
@@ -76,20 +71,20 @@ export default function AdminPanel() {
   return (
     <WorkspaceShell
       tag="staff"
-      tagClass="text-staff"
+      tagClass="text-muted"
       nav={[{ id: 'approvals', label: 'Vendor approvals', badge: pendingCount }]}
       active="approvals"
       onNav={() => {}}
     >
       <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display font-extrabold text-[44px] tracking-[-0.04em] leading-[1.05]">Vendor approvals</h1>
+        <h1 className="m-0 font-display font-extrabold text-[44px] leading-[1.05]">Vendor approvals</h1>
         <p className="m-0 text-muted">New vendors stay hidden from shoppers until a staff member approves them.</p>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[15px]">
           <thead>
-            <tr className="text-left text-[13px] text-muted border-b border-brand">
+            <tr className="text-left text-[13px] text-muted">
               <th className="font-medium py-2.5 pr-3">Vendor</th>
               <th className="font-medium py-2.5 px-3">Market</th>
               <th className="font-medium py-2.5 px-3">Submitted</th>
@@ -100,7 +95,7 @@ export default function AdminPanel() {
             {rows.map((r) => {
               const d = decisions[r.id];
               return (
-                <tr key={r.id} className="border-b border-line">
+                <tr key={r.id}>
                   <td className="py-4 pr-3">
                     <span className="flex flex-col">
                       <span className="font-semibold">{r.name}</span>

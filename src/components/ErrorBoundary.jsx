@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React from 'react';
 
 // Catches a crash inside one page and shows a friendly screen instead of turning the whole site white.

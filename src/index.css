@@ -1,41 +1,45 @@
 @import "tailwindcss";
 
-/* Basket design system: green-tinted paper, near-black ink, deep green surfaces, soft green shadows. */
+/* Basket design system: cream paper, dark brown ink, espresso buttons, one green logo. Fills instead of outlines. */
 @theme {
-  --color-paper: #F9FBF7;
-  --color-ink: #1C1B17;
-  --color-ink-2: #33322E;
-  --color-ink-3: #4A4944;
-  --color-muted: #5E5D57;
-  --color-faint: #76746C;
-  --color-line: #DDE6D6;
-  --color-line-2: #CDD9C5;
-  --color-line-3: #B9C8B0;
-  --color-soft: #ECF3E6;
-  --color-track: #E2EBDC;
-  --color-brand: #2C6B3F;
-  --color-brand-dark: #17432A;
-  --color-brand-soft: #DFEFD7;
+  --color-white: #FFFDF8;
+  --color-paper: #FBF7EE;
+  --color-panel: #F3EBDC; /* market list floating over the map: a shade darker so it stands apart */
+  --color-ink: #3B2A20;
+  --color-ink-2: #4A372B;
+  --color-ink-3: #574335;
+  --color-muted: #6B5545;
+  --color-faint: #75604F;
+  --color-line: #EFE7D8;
+  --color-line-2: #E3D8C3;
+  --color-line-3: #CDBDA3;
+  --color-soft: #F4EDDE;
+  --color-hover: #F8F3E8;
+  --color-track: #E9DEC7;
+  --color-logo: #517350;
+  --color-brand: #4A372B;
+  --color-brand-dark: #33241B;
+  --color-brand-soft: #F4EDDE;
   --color-danger: #A3271C;
-  --color-danger-soft: #FBF3F1;
+  --color-danger-soft: #FBF0EA;
   --color-danger-line: #E8C9C4;
   --color-pending: #C7851F;
   --color-staff: #E8B04B;
-  --color-side: #112D1D;
-  --color-side-active: #27543A;
-  --color-side-text: #D6E6D2;
-  --color-side-muted: #A9C4AC;
-  --color-map: #E6F0E0;
-  --color-leaf: #B7DD9B;
+  --color-side: #F4EDDE;
+  --color-side-active: #E9DFCB;
+  --color-side-text: #4A372B;
+  --color-side-muted: #7A6656;
+  --color-map: #F8F3E8;
+  --color-leaf: #E9DFCB;
   --color-you: #2D6CDF; /* the shopper's own dot on the map */
-  --shadow-soft: 0 1px 2px rgb(23 67 42 / .06), 0 6px 18px -8px rgb(23 67 42 / .16);
-  --shadow-lift: 0 2px 4px rgb(23 67 42 / .08), 0 16px 30px -12px rgb(23 67 42 / .28);
+  --shadow-soft: 0 0 #0000;
+  --shadow-lift: 0 10px 28px -14px rgb(59 42 32 / .3);
   --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
   --animate-enter: bk-enter .45s var(--ease-out-expo);
   --animate-pop: bk-pop .22s var(--ease-out-expo);
   --animate-bump: bk-bump .5s var(--ease-out-expo);
-  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
+  --font-sans: 'Nunito Sans Variable', 'Nunito Sans', system-ui, sans-serif;
+  --font-display: 'Young Serif', Georgia, serif;
 }
 
 @layer base {
@@ -43,7 +47,7 @@
     font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.45;
-    background: linear-gradient(180deg, #EAF4E3 0, var(--color-paper) 460px) no-repeat var(--color-paper);
+    background: var(--color-paper);
     color: var(--color-ink);
     caret-color: var(--color-brand);
     accent-color: var(--color-brand);
@@ -51,61 +55,54 @@
   }
   h1,
   h2 {
-    color: var(--color-brand-dark);
+    color: var(--color-ink);
   }
   ::selection {
-    background: var(--color-leaf);
-    color: var(--color-brand-dark);
+    background: var(--color-track);
+    color: var(--color-ink);
   }
   :focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
-  }
-  /* Light ring on the dark green header, footer and sidebar; green again on their white parts. */
-  .bk-dark :focus-visible {
-    outline-color: var(--color-leaf);
-  }
-  .bk-dark form :focus-visible,
-  .bk-dark [role='menu'] :focus-visible {
-    outline-color: var(--color-brand);
   }
   a {
     color: inherit;
   }
 }
 
-/* Display headings (Bricolage Grotesque, tight tracking). */
+/* Display headings. Young Serif has one weight, so never let the browser fake a bold. */
 @utility font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
 }
 @utility h-page {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 48px;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  font-size: 44px;
+  letter-spacing: -0.01em;
   line-height: 1.05;
 }
 @utility h-section {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 400;
   font-size: 24px;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   line-height: 1.15;
 }
 
-/* White card with a soft hairline. */
+/* Soft filled card, no outline. */
 @utility bk-card {
-  @apply bg-white border border-line rounded-[14px] shadow-soft;
+  @apply bg-soft rounded-xl;
   &:is(a) {
-    transition: transform .25s var(--ease-out-expo), box-shadow .25s var(--ease-out-expo), border-color .2s;
+    transition: background-color .2s;
   }
   &:is(a):hover {
-    @apply -translate-y-0.5 shadow-lift border-brand;
+    @apply bg-track;
   }
 }
 @utility bk-btn {
-  @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[10px] text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+  @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
   transition: color .2s, background-color .2s, border-color .2s, box-shadow .25s var(--ease-out-expo), translate .25s var(--ease-out-expo), scale .15s var(--ease-out-expo);
   &:hover:not(:disabled) {
     translate: 0 -1px;
@@ -119,7 +116,7 @@
   @apply bk-btn bg-brand text-white border border-brand shadow-soft hover:bg-brand-dark hover:border-brand-dark hover:shadow-lift;
 }
 @utility bk-btn-secondary {
-  @apply bk-btn bg-white text-brand-dark border border-line-3 hover:bg-brand-soft hover:border-brand hover:shadow-soft;
+  @apply bk-btn bg-soft text-ink border border-soft hover:bg-track hover:border-track;
 }
 @utility bk-btn-done {
   @apply bk-btn bg-brand-soft text-brand border border-brand;
@@ -129,23 +126,23 @@
 }
 /* Filter chip; data-on="true" for the selected state. */
 @utility bk-chip {
-  @apply inline-flex items-center h-9 px-3.5 rounded-full text-sm font-medium bg-white text-ink border border-line-2 cursor-pointer transition-colors hover:border-brand hover:bg-soft active:scale-95;
+  @apply inline-flex items-center h-11 px-4 rounded-lg text-sm font-medium bg-soft text-ink border-0 cursor-pointer transition-colors hover:bg-track active:scale-95;
   &[data-on='true'] {
-    @apply bg-brand text-white border-brand shadow-soft;
+    @apply bg-ink text-paper;
   }
 }
-/* Underlined tab; aria-selected="true" for the active tab. */
+/* Tab, drawn like a filter chip; aria-selected="true" for the active tab. */
 @utility bk-tab {
-  @apply h-12 -mb-px flex items-center gap-1.5 text-[15px] text-ink-3 border-b-2 border-transparent cursor-pointer transition-colors hover:text-brand;
+  @apply h-11 px-4 flex items-center gap-1.5 rounded-lg text-sm font-medium bg-soft text-ink cursor-pointer transition-colors hover:bg-track;
   &[aria-selected='true'] {
-    @apply text-brand-dark font-semibold border-brand;
+    @apply bg-ink text-paper;
   }
 }
 @utility bk-input {
   @apply w-full h-12 px-3.5 bg-white border border-line-3 rounded-[10px] text-[15px] text-ink placeholder:text-faint transition-shadow focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand;
 }
 @utility bk-select {
-  @apply h-11 px-3 bg-white border border-line-2 rounded-[10px] text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand/30;
+  @apply h-11 px-3 bg-soft border border-soft rounded-lg text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand/30;
 }
 @utility bk-label {
   @apply flex flex-col gap-1.5 text-sm font-semibold;
@@ -155,6 +152,18 @@
 }
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Controls sitting on a soft fill use the lighter paper colour so they still show. */
+.bg-soft :is(.bk-btn-secondary, .bk-select),
+.bk-card :is(.bk-btn-secondary, .bk-select) {
+  background-color: var(--color-paper);
+  border-color: var(--color-paper);
+}
+.bg-soft .bk-btn-secondary:hover,
+.bk-card .bk-btn-secondary:hover {
+  background-color: var(--color-track);
+  border-color: var(--color-track);
 }
 
 /* Motion: page entrance, popovers, and the cart count bump. */
@@ -236,7 +245,7 @@
 .bk-pin[data-state='selected'] .bk-dot {
   transform: scale(1.44);
   background: var(--color-brand-dark);
-  box-shadow: 0 0 0 2px var(--color-leaf), 0 3px 7px rgb(23 67 42 / .45);
+  box-shadow: 0 3px 7px rgb(43 29 21 / .4);
 }
 .leaflet-container {
   width: 100%;
@@ -250,4 +259,12 @@
   background: transparent;
   border: none;
   border-radius: 50%; /* round focus ring */
+}
+
+/* Panels floating over the map (desktop): chips and the selected row step down one shade too, so they still show. */
+@media (min-width: 1024px) {
+  .lg\:bg-panel {
+    --color-soft: #EAE0CB;
+    --color-hover: #EFE6D4;
+  }
 }
