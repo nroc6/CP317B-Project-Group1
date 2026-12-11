@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // Pickup days from a market's hours table. Shared by the browser and the server
 // (server/models/Order.ts imports this), so checkout only offers dates the server accepts.
 
@@ -16,7 +11,7 @@ export const PICKUP_HORIZON_DAYS = 21;
 export const shortMarketName = (name) => String(name || '').replace(/\s+Farmers'?\s+Market$/i, '').trim();
 
 // Weekday numbers named in an hours-table label: "Monday – Saturday", "Outdoor Market (Thu & Sat)".
-function weekdaysIn(text) {
+export function weekdaysIn(text) {
   const found = new Set();
   const rest = String(text || '')
     .toLowerCase()
@@ -41,6 +36,20 @@ function inSeason(row, date) {
   return date >= Date.UTC(year, 5, 15) && date <= Date.UTC(year, 8, labourDay);
 }
 
+// Rows of an hours table when vendors are there. Where a table names its farmers' market
+// apart from food hall or indoor days, vendors are only there then.
+function vendorRows(hoursTable) {
+  const open = (hoursTable || []).filter((r) => r && r.hours && !/closed/i.test(r.hours));
+  const farmers = open.filter((r) => /farmers/i.test(r.day));
+  return farmers.length ? farmers : open;
+}
+
+// Same rows, leaving out summer-only ones when it isn't summer.
+export function currentRows(hoursTable, now = new Date()) {
+  const today = new Date(ontarioToday(now));
+  return vendorRows(hoursTable).filter((r) => inSeason(r, today));
+}
+
 // Today's date in Ontario, as UTC midnight, so browser and server agree whatever their own time zone is.
 function ontarioToday(now) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
@@ -50,10 +59,7 @@ function ontarioToday(now) {
 
 // Every open market day in the next three weeks (starting tomorrow): [{ label, hours }].
 export function pickupDays(hoursTable, marketName, now = new Date()) {
-  const open = (hoursTable || []).filter((r) => r && r.hours && !/closed/i.test(r.hours));
-  // Where a table names its farmers' market apart from food hall or indoor days, vendors are only there then.
-  const farmers = open.filter((r) => /farmers/i.test(r.day));
-  const rows = farmers.length ? farmers : open;
+  const rows = vendorRows(hoursTable);
   const today = ontarioToday(now);
   const out = [];
   for (let i = 1; i <= PICKUP_HORIZON_DAYS; i++) {

@@ -1,11 +1,7 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthPage from '../components/AuthPage.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 const ROLES = [
@@ -60,21 +56,18 @@ export default function Signup() {
 
   if (confirmationEmail) {
     return (
-      <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
-        <div className="w-full max-w-[420px] flex flex-col gap-4">
+      <AuthPage>
           <h1 className="h-page m-0 text-[40px]">Check your email</h1>
           <p className="m-0 text-ink-3">
             We sent a confirmation link to <strong className="text-ink">{confirmationEmail}</strong>. Open it to activate your account, then sign in.
           </p>
           <Link to="/login" className="bk-btn-primary self-start no-underline">Go to sign in</Link>
-        </div>
-      </main>
+        </AuthPage>
     );
   }
 
   return (
-    <main className="min-h-[70vh] flex items-center justify-center px-7 py-14">
-      <div className="w-full max-w-[480px] flex flex-col gap-6">
+    <AuthPage width="max-w-[540px]">
         <div className="flex flex-col gap-1.5">
           <h1 className="h-page m-0 text-[44px]">Create an account</h1>
           <p className="m-0 text-muted">
@@ -82,7 +75,7 @@ export default function Signup() {
           </p>
         </div>
 
-        <form onSubmit={handleSignup} className="flex flex-col gap-4 p-6 bk-card">
+        <form onSubmit={handleSignup} className="flex flex-col gap-4">
           <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-2">
             {ROLES.map((r) => (
               <button
@@ -136,7 +129,6 @@ export default function Signup() {
             {isSubmitting ? 'Creating account…' : role === 'vendor' ? 'Submit my stall' : 'Create account'}
           </button>
         </form>
-      </div>
-    </main>
+      </AuthPage>
   );
 }

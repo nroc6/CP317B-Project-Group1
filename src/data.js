@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // Public catalog reads (markets, approved vendors, products, reviews) straight from Supabase; protected by RLS.
 
 import heroImg from './assets/images/hero_farmers_market_1793389204533.jpg';

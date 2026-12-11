@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, Calendar, Store, Heart, ArrowRight } from 'lucide-react';

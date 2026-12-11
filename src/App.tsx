@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -10,7 +5,6 @@ import { ToastProvider } from './context/ToastContext.jsx';
 import { ConfirmProvider } from './context/ConfirmContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Header from './components/Header.jsx';
-import Footer from './components/Footer.jsx';
 
 // Pages
 import Home from './pages/Home.jsx';
@@ -57,8 +51,6 @@ function Layout() {
         </Routes>
         </ErrorBoundary>
       </main>
-
-      {!standalone && <Footer />}
     </div>
   );
 }

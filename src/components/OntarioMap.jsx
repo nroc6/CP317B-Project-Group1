@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -66,7 +61,9 @@ const Icon = ({ children }) => (
 
 // Leaflet map of markets with dot pins. `markets` items need { id, lat, lng }.
 // `renderPopup(market)` returns the card shown next to the selected pin.
-export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup }) {
+// `controls={false}` hides the zoom buttons (map used as a backdrop).
+// `padLeft` is the width covered by a panel floating over the map's left side.
+export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId, onSelectMarket, userLocation, renderPopup, padLeft = 0, controls = true }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -174,11 +171,11 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     if (points.length > 0) {
       // The first view appears in place; later changes (filters, location) glide.
       const pad = map.getSize().x < 480 ? 36 : 90; // phones can't spare 90px a side
-      const options = { padding: [pad, pad], maxZoom: 13 };
+      const options = { paddingTopLeft: [pad + padLeft, pad], paddingBottomRight: [pad, pad], maxZoom: 13 };
       if (hasFitRef.current && !calm()) {
         setFlying(true);
         const bounds = L.latLngBounds(points);
-        const zoom = Math.min(options.maxZoom, map.getBoundsZoom(bounds, false, L.point(pad * 2, pad * 2)));
+        const zoom = Math.min(options.maxZoom, map.getBoundsZoom(bounds, false, L.point(pad * 2 + padLeft, pad * 2)));
         map.flyToBounds(bounds, { ...options, duration: flySeconds(map, bounds.getCenter(), zoom) });
       } else map.fitBounds(L.latLngBounds(points), { ...options, animate: false });
       if (markets.length > 0) hasFitRef.current = true; // the shopper's dot alone isn't the first view
@@ -186,7 +183,7 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     regroupRef.current();
     // Pins are rebuilt only when the list or location changes; selection is handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markets, userLocation, onSelectMarket]);
+  }, [markets, userLocation, onSelectMarket, padLeft]);
 
   // Restyle pins on selection.
   useEffect(() => {
@@ -237,10 +234,10 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
     // Prefer the right of the pin; flip to the left when it wouldn't fit, then keep it inside the map.
     let left = p.x + 28;
     if (left + w > size.x - RIGHT_CONTROLS) left = p.x - 28 - w;
-    left = Math.min(Math.max(EDGE, left), Math.max(EDGE, size.x - w - RIGHT_CONTROLS));
+    left = Math.min(Math.max(padLeft + EDGE, left), Math.max(EDGE, size.x - w - RIGHT_CONTROLS));
     const top = Math.min(Math.max(EDGE, p.y - 24), Math.max(EDGE, size.y - h - EDGE));
     setPopupPos({ left, top });
-  }, [markets, selectedMarketId, flying]);
+  }, [markets, selectedMarketId, flying, padLeft]);
 
   // Re-place once the card has rendered and its real size is known.
   useEffect(() => {
@@ -333,8 +330,8 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
         </div>
       )}
 
-      <div className="absolute right-5 top-5 z-[500] flex flex-col rounded-[10px] overflow-hidden border border-line-2 bg-white shadow-soft">
-        <button type="button" aria-label="Zoom in" className={`${iconBtn} border-b border-line`} onClick={() => mapRef.current?.zoomIn()}><Icon><path d="M12 5v14M5 12h14" /></Icon></button>
+      <div hidden={!controls} className="absolute right-5 top-5 z-[500] flex flex-col [&[hidden]]:hidden rounded-lg overflow-hidden bg-white shadow-soft">
+        <button type="button" aria-label="Zoom in" className={iconBtn} onClick={() => mapRef.current?.zoomIn()}><Icon><path d="M12 5v14M5 12h14" /></Icon></button>
         <button type="button" aria-label="Zoom out" className={iconBtn} onClick={() => mapRef.current?.zoomOut()}><Icon><path d="M5 12h14" /></Icon></button>
       </div>
       {userLocation && (
@@ -348,7 +345,7 @@ export default function OntarioMap({ markets, selectedMarketId, hoveredMarketId,
             setFlying(true);
             map.flyTo(to, 12, { duration: flySeconds(map, to, 12) });
           }}
-          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-[10px] border border-line-2 shadow-soft`}
+          className={`${iconBtn} absolute right-5 top-[122px] z-[500] rounded-lg shadow-soft`}
         >
           <Icon>
             <circle cx="12" cy="12" r="6" />

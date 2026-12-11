@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';

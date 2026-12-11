@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState } from 'react';
 import { ShoppingBag, Plus, Minus, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';

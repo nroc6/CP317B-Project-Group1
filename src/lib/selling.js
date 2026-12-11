@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // How a product is sold: shared by the browser and the Express server (server/models/*.ts import this file),
 // so prices, quantity steps and limits are worked out the same way on both sides.
 

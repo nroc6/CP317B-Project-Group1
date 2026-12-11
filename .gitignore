@@ -8,3 +8,6 @@ coverage/
 !.env.example
 supabase
 
+
+# Local offline mode data (npm run local)
+local/.data/

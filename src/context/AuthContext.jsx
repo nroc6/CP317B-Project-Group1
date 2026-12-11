@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured, apiRequest } from '../lib/supabase.js';
 import { isEstimate, lineCents, maxQty, round3, selling } from '../lib/selling.js';
